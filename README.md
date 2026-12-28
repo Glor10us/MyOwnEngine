@@ -1,5 +1,7 @@
 # TCNS Chess — engine cờ vua UCI bằng JavaScript
 
+**Chơi ngay:** https://my-own-engine-jp6e.vercel.app
+
 Engine cờ vua viết bằng Node.js thuần (≥ 18), không cần cài thư viện nào. Nói chuyện qua giao thức UCI nên dùng được với
 Cute Chess, Arena, Lichess-bot, v.v.
 
