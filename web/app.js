@@ -678,7 +678,22 @@ function avatarOf(color) {
   return el('div', { className: 'avatar-box face', textContent: LEVELS.find((l) => l.id === state.play.level).face });
 }
 
+// Kết quả ghi trong ván: còn nguyên khi đóng bảng báo, xem lại hay mở ván cũ. null nếu ván chưa xong.
+const REASONS = [[/checkmate/i, 'chiếu hết'], [/resign/i, 'đầu hàng'], [/on time|time forfeit/i, 'hết giờ'], [/abandon/i, 'bỏ ván'],
+  [/repetition/i, 'lặp lại ba lần'], [/stalemate/i, 'hết nước đi'], [/agreement/i, 'thỏa thuận hòa'], [/insufficient/i, 'không đủ quân chiếu hết'], [/50/, 'luật 50 nước']];
+function outcome() {
+  const h = state.game?.headers;
+  const points = { '1-0': ['1', '0'], '0-1': ['0', '1'], '1/2-1/2': ['½', '½'] }[h?.Result];
+  if (!points) return null;
+  const term = h.Termination ?? '';
+  // Ván tự chơi ghi sẵn lý do tiếng Việt; ván tải về ghi tiếng Anh.
+  const reason = /[^\x00-\x7f]/.test(term) ? term : REASONS.find(([re]) => re.test(term))?.[1];
+  const who = points[0] === '½' ? 'Hòa' : `${points[0] === '1' ? h.White || 'Trắng' : h.Black || 'Đen'} thắng`;
+  return { white: points[0], black: points[1], score: points.join('-'), text: reason ? `${who} · ${reason}` : who };
+}
+
 function renderPlayers(pos) {
+  const end = outcome();
   const h = state.game?.headers ?? {};
   const start = countPieces(new Position(startFen())), now = countPieces(pos);
   const material = (side) => now[side].reduce((sum, n, type) => sum + n * PIECE_VALUE[type], 0);
@@ -702,6 +717,7 @@ function renderPlayers(pos) {
       el('div', { className: 'who' },
         el('div', { className: 'name' }, name, ...(elo ? [el('span', { textContent: ` (${elo})` })] : [])),
         captured),
+      ...(end ? [el('b', { className: `points ${{ 1: 'won', 0: 'lost' }[color === 'w' ? end.white : end.black] ?? ''}`, textContent: color === 'w' ? end.white : end.black })] : []),
       ...(clock ? [el('div', { className: `clock ${play.running() && play.turn() === color ? 'running' : ''}`, textContent: clock, id: `clock-${color}` })] : []),
     ];
   };
@@ -735,13 +751,16 @@ function renderMoves() {
     button.onclick = () => { stopPlaying(); go(k + 1); };
     rows.at(-1).append(button);
   });
+  const end = outcome();
+  if (end) rows.push(el('li', { className: 'outcome' }, el('b', { textContent: end.score }), end.text));
   const list = $('moves');
   const scroll = list.scrollTop;
   list.replaceChildren(...rows);
   list.scrollTop = scroll;
   // Chỉ cuộn trong danh sách, không kéo cả trang.
   const active = list.querySelector('.active');
-  if (active) {
+  if (active && end && state.ply === moves.length) list.scrollTop = list.scrollHeight; // thấy cả dòng kết quả
+  else if (active) {
     const a = active.getBoundingClientRect(), box = list.getBoundingClientRect();
     if (a.top < box.top) list.scrollTop -= box.top - a.top;
     else if (a.bottom > box.bottom) list.scrollTop += a.bottom - box.bottom;

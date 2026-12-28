@@ -93,7 +93,7 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
     clearInterval(timer);
     state.play.result = result;
     state.play.showResult = true;
-    state.game.headers.Result = result.score;
+    Object.assign(state.game.headers, { Result: result.score, Termination: result.reason });
     state.selected = state.promo = null;
     state.hint = 0;
     save();
@@ -224,6 +224,7 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
       if (state.play.result) {
         state.play.result = null;
         state.game.headers.Result = '*';
+        delete state.game.headers.Termination;
         clearInterval(timer);
         timer = setInterval(tick, 100);
       } else if (state.play.clock) {
