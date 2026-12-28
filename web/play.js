@@ -1,27 +1,15 @@
-// Ván đấu với máy (hoặc hai người cùng máy). Nước đi được ghi vào state.game như một ván PGN,
+// Ván đang đấu: với máy, hai người cùng máy, hoặc với bạn qua mạng. Nước đi được ghi vào state.game như một ván PGN,
 // nên danh sách nước, tua lại và phân tích sau ván dùng chung với phần xem lại.
 import { Position, START_FEN } from '../src/board.js';
 import { toSan } from '../src/pgn.js';
 import { gameResult, timeoutResult } from '../src/game.js';
+import { botOf } from './bots.js';
 import { moveSound, playSound } from './sound.js';
-
-// Đối thủ máy. weak: engine của dự án nhìn nông và cộng sai số. limit: Elo giới hạn của Stockfish.
-// ms: thời gian nghĩ; fallback: thời gian cho engine của dự án khi không có Stockfish.
-// elo của bốn bạn đầu là ước lượng từ các trận đấu thử giữa các cấp.
-export const LEVELS = [
-  { id: 'l1', name: 'Bé Na', face: '🐣', elo: 400, about: 'Mới học luật, hay để quên quân.', weak: { depth: 1, noise: 260 } },
-  { id: 'l2', name: 'Cậu Tí', face: '🐢', elo: 750, about: 'Biết ăn quân treo, chưa biết tính xa.', weak: { depth: 1, noise: 110 } },
-  { id: 'l2b', name: 'Chị Mai', face: '🐰', elo: 1050, about: 'Chơi vui vẻ, thỉnh thoảng sơ hở.', weak: { depth: 2, noise: 130 } },
-  { id: 'l3', name: 'Anh Khoa', face: '🦊', elo: 1350, about: 'Thích gài đòn hai nước.', weak: { depth: 2, noise: 60 } },
-  { id: 'l4', name: 'Thầy Lâm', face: '🐼', elo: 1500, limit: 1500, about: 'Chơi chắc, ít khi tặng quân.', ms: 400, fallback: 40 },
-  { id: 'l5', name: 'Cô Vân', face: '🦉', elo: 1800, limit: 1800, about: 'Kỳ thủ câu lạc bộ, giỏi chiến thuật.', ms: 500, fallback: 120 },
-  { id: 'l6', name: 'Hổ Vằn', face: '🐯', elo: 2200, limit: 2200, about: 'Tấn công không ngừng.', ms: 700, fallback: 400 },
-  { id: 'l7', name: 'Rồng Xanh', face: '🐉', elo: 2700, limit: 2700, about: 'Trình độ đại kiện tướng.', ms: 1000, fallback: 1200 },
-  { id: 'l8', name: 'Stockfish', face: '🤖', elo: 3200, about: 'Engine hết sức. Chúc may mắn!', ms: 1500, fallback: 3000 },
-];
+import { showGame, unselect } from './state.js';
 
 const SAVE_KEY = 'play';
-const MIN_THINK_MS = 450; // máy đi quá nhanh thì khó theo dõi
+const MIN_THINK_MS = 450;  // máy đi quá nhanh thì khó theo dõi
+const REMOTE_GRACE = 5000; // chờ tin từ bên kia trước khi tự xử họ hết giờ
 
 // 62900 -> "0:01:02.9", dạng %clk của Chess.com.
 export function clockText(ms) {
@@ -37,9 +25,10 @@ export function savedGame() {
     return save?.moves?.length ? save : null;
   } catch { return null; }
 }
+export const forgetSavedGame = () => localStorage.removeItem(SAVE_KEY);
 
-// think(level, request) trả về { promise, cancel }; onTick(clock) chạy khi đồng hồ nhảy.
-export function createPlay({ state, render, think, onTick, onError, onFinish, onTurn }) {
+// think(bot, request, budget) trả về { promise, cancel }. onMove(entry, color): sau mỗi nước, kể cả nước của người chơi.
+export function createPlay({ state, render, think, onTick, onError, onFinish, onTurn, onMove }) {
   let turnStart = 0;
   let pending = null;
   let timer = null;
@@ -52,19 +41,15 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
   const atEnd = () => state.ply === moves().length;
   // Đồng hồ chỉ chạy sau nước đầu tiên.
   const running = () => active() && !!state.play.clock && moves().length > 0;
-
-  function remaining(color) {
-    const { clock } = state.play;
-    if (!clock) return null;
-    return Math.max(0, clock[color] - (running() && turn() === color ? Date.now() - turnStart : 0));
-  }
+  const left = (color) => state.play.clock[color] - (running() && turn() === color ? Date.now() - turnStart : 0);
+  const remaining = (color) => (state.play.clock ? Math.max(0, left(color)) : null);
 
   function save() {
-    if (state.play?.lesson) return; // bài luyện không đè lên ván đang dở
-    if (!active()) return localStorage.removeItem(SAVE_KEY);
-    const { color, level, tc, clock } = state.play;
+    if (state.play?.lesson || state.play?.remote) return; // bài luyện và ván qua mạng không đè lên ván đang dở
+    if (!active()) return forgetSavedGame();
+    const { color, level, tc, clock, helped } = state.play;
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      color, level, tc, startFen: state.game.startFen,
+      color, level, tc, helped, startFen: state.game.startFen, headers: state.game.headers, faces: state.faces,
       clock: clock && { w: remaining('w'), b: remaining('b') },
       moves: moves().map((m) => [m.uci, m.clock]),
     }));
@@ -78,24 +63,22 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
   function tick() {
     if (!running()) return;
     const color = turn();
-    if (remaining(color) <= 0) {
+    if (left(color) <= (state.play.remote && !isHuman(color) ? -REMOTE_GRACE : 0)) {
       state.play.clock[color] = 0;
       finish(timeoutResult(lastFen(), color));
     } else onTick();
   }
 
   function finish(result) {
-    if (state.play.clock) {
-      const left = { w: remaining('w'), b: remaining('b') };
-      state.play.clock = left;
-    }
+    if (state.play.clock) state.play.clock = { w: remaining('w'), b: remaining('b') };
     cancelThinking();
     clearInterval(timer);
     state.play.result = result;
     state.play.showResult = true;
     Object.assign(state.game.headers, { Result: result.score, Termination: result.reason });
-    state.selected = state.promo = null;
-    state.hint = 0;
+    unselect();
+    state.ply = moves().length;
+    state.branch = [];
     save();
     playSound('end');
     onFinish(result);
@@ -114,24 +97,25 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
     return entry;
   }
 
-  function commit(uci) {
+  // timeLeft: giờ còn lại do bên kia báo (ván qua mạng), đã tính cả phần cộng thêm.
+  function commit(uci, timeLeft = null) {
     const color = turn();
     const follow = atEnd();
     const { clock, tc } = state.play;
-    let left = null;
+    let after = null;
     if (clock) {
-      left = remaining(color);
-      if (left <= 0) return tick();
-      left += tc.inc * 1000;
+      after = timeLeft ?? remaining(color);
+      if (after <= 0) return tick();
+      if (timeLeft === null) after += tc.inc * 1000;
     }
-    const entry = append(uci, clock && clockText(left));
-    if (clock) clock[color] = left;
+    const entry = append(uci, clock && clockText(after));
+    if (clock) clock[color] = after;
     turnStart = Date.now();
     // Đang tua lại xem nước cũ thì không giật về cuối ván.
     if (follow) state.ply = moves().length;
-    state.selected = state.promo = null;
-    state.hint = 0;
+    Object.assign(state, { selected: null, promo: null, hint: 0 }); // giữ nước đặt trước
     moveSound(entry.san);
+    onMove(entry, color);
     const result = gameResult([state.game.startFen, ...moves().map((m) => m.fen)]);
     if (result) return finish(result);
     save();
@@ -141,12 +125,11 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
   }
 
   async function next() {
-    if (!active() || isHuman(turn()) || pending) return;
-    const level = LEVELS.find((l) => l.id === state.play.level);
-    const left = remaining(turn());
+    if (!active() || state.play.remote || isHuman(turn()) || pending) return;
+    const time = remaining(turn());
     const request = { fen: state.game.startFen, moves: moves().map((m) => m.uci) };
-    const budget = left === null ? Infinity : left / 25;
-    const job = pending = think(level, request, budget);
+    const budget = time === null ? Infinity : time / 25;
+    const job = pending = think(botOf(state.play.level), request, budget);
     render();
     const wait = new Promise((r) => setTimeout(r, Math.min(MIN_THINK_MS, budget)));
     try {
@@ -162,25 +145,18 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
     }
   }
 
-  // lesson: { id, goal, hold } khi đấu để luyện một thế cờ.
-  function begin({ color, level, tc = null, clock, moves: list = [], startFen = START_FEN, lesson = null }) {
+  // color: 'w' | 'b' | 'both'. level: bot. remote: ván với người khác qua mạng. lesson: { id, goal, hold } khi luyện một thế cờ.
+  // helped: đã đi lại hoặc xem gợi ý. headers: tên và Elo hai bên. faces: { w, b }.
+  function begin({ color, level = null, tc = null, clock, moves: list = [], startFen = START_FEN, lesson = null, remote = false, helped = false, headers = {}, faces = {} }) {
     leave();
-    const levelName = LEVELS.find((l) => l.id === level).name;
-    const name = (c) => (color === 'both' ? (c === 'w' ? 'Trắng' : 'Đen') : c === color ? 'Bạn' : levelName);
-    const headers = {
-      Event: color === 'both' ? 'Hai người cùng máy' : 'Đấu với máy',
-      Date: new Date().toLocaleDateString('sv').replaceAll('-', '.'),
-      White: name('w'), Black: name('b'), Result: '*',
-    };
-    if (tc) headers.TimeControl = `${tc.base}+${tc.inc}`;
-    state.game = { headers, startFen, moves: [] };
-    state.evals = [];
-    state.judged = [];
+    const date = new Date().toLocaleDateString('sv').replaceAll('-', '.');
+    showGame({
+      headers: { Event: 'MyOwnEngine', GameId: Date.now().toString(36), Date: date, ...(tc && { TimeControl: `${tc.base}+${tc.inc}` }), ...headers, Result: '*' }, startFen, moves: [],
+    }, { viewer: color === 'both' ? null : color, faces, flipped: color === 'b' });
+    delete state.game.headers.Termination;
     for (const [uci, time] of list) append(uci, time);
-    state.play = { color, level, tc, clock: clock ?? (tc && { w: tc.base * 1000, b: tc.base * 1000 }), result: null, lesson };
-    Object.assign(state, {
-      ply: moves().length, branch: [], selected: null, promo: null, hint: 0, view: 'review', flipped: color === 'b',
-    });
+    state.ply = moves().length;
+    state.play = { color, level, tc, clock: clock ?? (tc && { w: tc.base * 1000, b: tc.base * 1000 }), result: null, lesson, remote, helped };
     turnStart = Date.now();
     timer = setInterval(tick, 100);
     playSound('start');
@@ -196,28 +172,29 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
     state.play = null;
   }
 
-  // Số nửa nước phải lùi để lại tới lượt người chơi; 0 nếu chưa có gì để lùi.
+  // Số nửa nước phải lùi để lại tới lượt người chơi; 0 nếu chưa có gì để lùi hoặc không được phép.
   function takebackCount() {
-    if (!state.play || state.play.result?.reason.startsWith('hết giờ')) return 0;
+    if (!state.play || state.play.remote || state.play.result?.reason.startsWith('hết giờ')) return 0;
     const n = state.play.color === 'both' || !isHuman(turn()) ? 1 : 2;
     return moves().length >= n ? n : 0;
   }
 
   return {
-    begin, leave, active, takebackCount, remaining, running,
+    begin, leave, active, takebackCount, remaining, running, turn, finish,
     thinking: () => !!pending,
+    waiting: () => active() && !isHuman(turn()),
     // Người chơi được đi khi tới lượt mình và đang xem thế mới nhất.
     canMove: () => active() && !pending && atEnd() && isHuman(turn()),
     move: commit,
-    // Kết thúc sớm một bài luyện khi đã đạt mục tiêu.
+    // Kết thúc sớm: đạt mục tiêu bài luyện, hai bên thỏa thuận, hoặc bên kia báo kết quả.
     conclude: (result) => { if (active()) finish(result); },
-    turn,
-    // Máy gặp lỗi giữa chừng: thử lại.
-    retry: next,
+    // Chỉnh đồng hồ theo số liệu của bên kia (ván qua mạng).
+    setClock(color, ms) { if (active() && state.play.clock) { state.play.clock[color] = ms; if (turn() === color) turnStart = Date.now(); } },
     takeback() {
       const n = takebackCount();
       if (!n) return;
       cancelThinking();
+      state.play.helped = true;
       moves().length -= n;
       state.evals.length = Math.min(state.evals.length, moves().length + 1);
       state.judged.length = Math.min(state.judged.length, moves().length);
@@ -233,7 +210,8 @@ export function createPlay({ state, render, think, onTick, onError, onFinish, on
         state.play.clock[mover] = Math.max(1000, state.play.clock[mover] - (Date.now() - turnStart));
       }
       turnStart = Date.now();
-      Object.assign(state, { ply: moves().length, branch: [], selected: null, promo: null, hint: 0 });
+      unselect();
+      Object.assign(state, { ply: moves().length, branch: [] });
       save();
       render();
       next();

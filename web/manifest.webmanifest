@@ -1,17 +1,21 @@
 {
   "name": "MyOwnEngine",
   "short_name": "MyOwnEngine",
-  "description": "Đấu cờ với máy và xem lại ván",
+  "description": "Chơi cờ, giải câu đố, học khai cuộc và phân tích ván",
   "lang": "vi",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#302e2b",
-  "theme_color": "#262522",
+  "theme_color": "#21201d",
   "icons": [
-    {
-      "src": "/web/pieces/tcns/wN.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
+    { "src": "/web/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/web/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/web/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Chơi", "url": "/#/choi" },
+    { "name": "Câu đố", "url": "/#/cau-do" },
+    { "name": "Phân tích", "url": "/#/xem-lai" }
   ]
 }

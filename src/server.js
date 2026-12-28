@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Máy chủ web cục bộ: phục vụ giao diện phân tích và làm trung gian gọi Chess.com.
 import { createServer } from 'node:http';
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname } from 'node:path';
@@ -9,13 +10,13 @@ import { findStockfish, StockfishPool, POOL_SIZE } from './stockfish.js';
 import { availableParallelism } from 'node:os';
 
 const ROOT = new URL('..', import.meta.url);
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 // Chỉ những tệp này được gửi cho trình duyệt.
+const inside = (dir, type) => readdirSync(new URL(dir, ROOT)).filter((f) => type.test(f)).map((f) => dir + f);
 export const STATIC = new Map([
   ['/', 'web/index.html'],
-  ...['web/style.css', 'web/app.js', 'web/play.js', 'web/drill.js', 'web/store.js', 'web/learn.js', 'web/coach-view.js', 'web/sound.js', 'web/analysis-worker.js',
-    'src/board.js', 'src/eval.js', 'src/engine.js', 'src/pgn.js', 'src/analysis.js', 'src/game.js', 'src/tactics.js', 'src/coach.js', 'src/openings.js', 'src/lessons.js', 'src/puzzles.js', 'web/manifest.webmanifest',
-    ...['w', 'b'].flatMap((c) => [...'PNBRQK'].flatMap((p) => [`web/pieces/${c}${p}.svg`, `web/pieces/tcns/${c}${p}.svg`]))].map((f) => [`/${f}`, f]),
+  ...[...inside('web/', /\.(js|css|webmanifest)$/), ...inside('web/icons/', /\.(svg|png)$/), ...inside('web/pieces/', /\.svg$/), ...inside('web/pieces/tcns/', /\.svg$/),
+    ...['board', 'eval', 'engine', 'pgn', 'fen', 'analysis', 'game', 'tactics', 'coach', 'review', 'openings', 'opening-book', 'opening-names', 'lessons', 'puzzles'].map((f) => `src/${f}.js`)].map((f) => [`/${f}`, f]),
 ]);
 
 const API = {

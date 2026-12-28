@@ -1,7 +1,7 @@
 // Lời giảng của huấn luyện viên: mục đích của nước đi, vì sao sai, và nên làm gì tiếp theo.
 import { Position, F_CAP, F_CASTLE } from './board.js';
 import { uciLineToSan } from './pgn.js';
-import { winPercent } from './analysis.js';
+import { isBad, winFor } from './analysis.js';
 import { THEMES, attackersOf, moveTactics, lineTactics, nameOf, tacticsIn } from './tactics.js';
 
 const NAMES = ['', 'tốt', 'mã', 'tượng', 'xe', 'hậu', 'vua'];
@@ -48,7 +48,7 @@ export function describeMove(fen, uci) {
   pos.makeMove(m);
   const after = tacticsIn(pos.fen());
   const check = pos.inCheck();
-  if (check) out.push('chiếu vua, buộc đối phương phải đáp trả');
+  if (check) out.push('chiếu vua');
   if (threatened.includes(nameOf(from)) && !after.some((t) => t.type === 'hanging' && t.squares[0] === target && t.by === foe)) {
     out.push(`đưa ${NAMES[type]} khỏi chỗ bị tấn công`);
   } else {
@@ -68,7 +68,7 @@ export function describeMove(fen, uci) {
   else if (type === 1 && (to & 7) === 2 && phase === 'opening' && !victim) out.push('gây sức ép lên trung tâm từ cánh');
   if (lines === 3 || lines === 4) out.push('mở đường cho tượng và hậu');
   if (lines === 1 || lines === 6) { if (Math.abs(to - from) === 16) out.push('chuẩn bị fianchetto tượng'); }
-  if ((target === 'h3' || target === 'a3' || target === 'h6' || target === 'a6') && type === 1 && !victim && phase === 'opening') out.push('không cho quân đối phương vào ô bên cạnh');
+  if ((target === 'h3' || target === 'a3' || target === 'h6' || target === 'a6') && type === 1 && !victim && phase === 'opening') out.push(`giữ ô ${target[0] === 'h' ? 'g' : 'b'}${us ? 5 : 4}, không cho quân bên kia nhảy vào`);
   if (type === 4 && !fileHasPawn(pos, to & 7, us) && (from & 7) !== (to & 7)) {
     out.push(fileHasPawn(pos, to & 7, foe) ? 'đưa xe vào cột nửa mở' : 'đưa xe vào cột mở');
   }
@@ -77,8 +77,8 @@ export function describeMove(fen, uci) {
   return out.slice(0, 3);
 }
 
-const winFor = (score, side) => (side ? 100 - winPercent(score) : winPercent(score));
-const mateFor = (score, side) => score.mate !== undefined && score.winner === (side ? 'b' : 'w');
+const colorOf = (side) => (side ? 'b' : 'w');
+const mateFor = (score, side) => score.mate !== undefined && score.winner === colorOf(side);
 
 // Nước đi vi phạm nguyên tắc nào của khai cuộc. `history`: các nước UCI trước đó.
 function principle(pos, uci, history) {
@@ -94,39 +94,41 @@ function principle(pos, uci, history) {
 }
 
 // Giải thích một nước đã đi. before/after: kết quả engine { score, best, pv } trước và sau nước đó.
-export function explainMove({ fen, uci, before, after, judged, history = [] }) {
+// us, them: cách gọi bên vừa đi và bên kia ("bạn", "đối phương", "Trắng"…).
+export function explainMove({ fen, uci, before, after, judged, history = [], us = 'bạn', them = 'đối phương' }) {
   const pos = new Position(fen), side = pos.side;
   const out = [];
   const own = moveTactics(fen, uci);
-  const bad = ['inaccuracy', 'mistake', 'blunder'].includes(judged.kind);
-  if (!bad) {
+  if (!isBad(judged.kind)) {
     const purpose = describeMove(fen, uci);
     const tactic = own.find((t) => t.type !== 'hanging');
     if (tactic) out.push(`${THEMES[tactic.type]}: ${tactic.text}.`);
     if (purpose.length) out.push(`${cap(purpose.join(', '))}.`);
     if (judged.kind === 'forced') out.push('Đây là nước hợp lệ duy nhất.');
+    if (judged.kind === 'great') out.push(judged.other < 35 ? 'Đây là nước duy nhất cứu được thế cờ.' : winFor(after.score, colorOf(side)) >= 65 ? 'Đây là nước duy nhất giữ được ưu thế, các nước khác kém hẳn.' : 'Đây là nước duy nhất giữ được thế cân bằng.');
     return out;
   }
   const move = pos.parseMove(uci);
   pos.makeMove(move);
   const next = pos.fen();
-  // Vì sao dở: nước đáp trả tốt nhất của đối phương làm được gì.
-  if (after.best) {
+  if (judged.kind === 'miss') out.push(`${cap(them)} vừa đi sai nhưng ${us} chưa tận dụng được.`);
+  // Vì sao dở: nước đáp trả tốt nhất của bên kia làm được gì.
+  else if (after.best) {
     const reply = uciLineToSan(next, [after.best])[0];
     const punish = lineTactics(next, after.pv?.length ? after.pv : [after.best])[0];
-    if (mateFor(after.score, side ^ 1)) out.push(`Đối phương có thể ép chiếu hết trong ${after.score.mate} nước, bắt đầu bằng ${reply}.`);
-    else if (punish) out.push(`Đối phương đáp ${reply}: ${THEMES[punish.type].toLowerCase()}, ${punish.text}.`);
+    if (mateFor(after.score, side ^ 1)) out.push(`${cap(them)} có thể ép chiếu hết trong ${after.score.mate} nước, bắt đầu bằng ${reply}.`);
+    else if (punish) out.push(`${cap(them)} đáp ${reply}: ${THEMES[punish.type].toLowerCase()}, ${punish.text}.`);
     else {
       const aim = describeMove(next, after.best).slice(0, 2).join(' và ');
-      out.push(aim ? `Đối phương đáp ${reply} để ${aim}, và thế của bạn kém đi.` : `Đối phương đáp ${reply} và thế của bạn kém đi.`);
+      out.push(aim ? `${cap(them)} đáp ${reply} để ${aim}, và thế của ${us} kém đi.` : `${cap(them)} đáp ${reply} và thế của ${us} kém đi.`);
     }
   }
   // Bỏ lỡ gì.
   if (before.best && before.best !== uci) {
     const better = uciLineToSan(fen, [before.best])[0];
     const missed = lineTactics(fen, before.pv?.length ? before.pv : [before.best])[0];
-    if (mateFor(before.score, side) && !mateFor(after.score, side)) out.push(`Bạn bỏ lỡ chiếu hết trong ${before.score.mate} nước, bắt đầu bằng ${better}.`);
-    else if (missed && winFor(before.score, side) > 55) out.push(`Nên đi ${better}: ${THEMES[missed.type].toLowerCase()}, ${missed.text}.`);
+    if (mateFor(before.score, side) && !mateFor(after.score, side)) out.push(`${cap(us)} bỏ lỡ chiếu hết trong ${before.score.mate} nước, bắt đầu bằng ${better}.`);
+    else if (missed && winFor(before.score, colorOf(side)) > 55) out.push(`Nên đi ${better}: ${THEMES[missed.type].toLowerCase()}, ${missed.text}.`);
     else {
       const why = describeMove(fen, before.best);
       out.push(`Nên đi ${better}${why.length ? ` để ${why.slice(0, 2).join(' và ')}` : ''}.`);
@@ -140,7 +142,7 @@ export function explainMove({ fen, uci, before, after, judged, history = [] }) {
 // Chủ đề cần luyện rút ra từ một nước sai: đòn đã bỏ lỡ và đòn đã dính.
 export function themesOfMistake({ fen, uci, before, after }) {
   const side = new Position(fen).side, out = [];
-  if (before.best && winFor(before.score, side) > 55) out.push(lineTactics(fen, before.pv ?? [before.best])[0]?.type);
+  if (before.best && winFor(before.score, colorOf(side)) > 55) out.push(lineTactics(fen, before.pv ?? [before.best])[0]?.type);
   if (after.best) {
     const pos = new Position(fen);
     pos.makeMove(pos.parseMove(uci));

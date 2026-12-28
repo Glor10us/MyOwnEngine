@@ -4,9 +4,11 @@ import { Position, START_FEN } from '../src/board.js';
 import { parsePgn } from '../src/pgn.js';
 import { tacticsIn, moveTactics } from '../src/tactics.js';
 import { describeMove, explainMove, planFor } from '../src/coach.js';
-import { OPENINGS, GAMES, openingOf } from '../src/openings.js';
-import { ENDGAMES, STRATEGY, TACTIC_LESSONS } from '../src/lessons.js';
-import { PUZZLES } from '../src/puzzles.js';
+import { cleanFen } from '../src/fen.js';
+import { OPENINGS, GAMES } from '../src/openings.js';
+import { openingOf } from '../src/opening-book.js';
+import { BASICS, ENDGAMES, STRATEGY, TACTIC_LESSONS, THEME_GROUPS } from '../src/lessons.js';
+import { CODES, KEYS, PUZZLES } from '../src/puzzles.js';
 
 const types = (list) => list.map((t) => t.type);
 
@@ -44,7 +46,7 @@ test('coach giải thích nước hay và nước dở', () => {
 });
 
 test('kho khai cuộc: mã bài không trùng, mọi biến hợp lệ, nhận đúng tên', () => {
-  const ids = [...OPENINGS, ...GAMES, ...ENDGAMES, ...STRATEGY].map((x) => x.id);
+  const ids = [...BASICS, ...OPENINGS, ...GAMES, ...ENDGAMES, ...STRATEGY].map((x) => x.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const o of [...OPENINGS, ...GAMES]) for (const [name, text] of o.lines) assert.ok(parsePgn(text).moves.length >= 7, `${o.id} ${name}`);
   const name = (pgn) => openingOf([START_FEN, ...parsePgn(pgn).moves.map((m) => m.fen)])?.name;
@@ -66,14 +68,37 @@ test('thế tàn cuộc và chiến lược hợp lệ', () => {
   }
 });
 
-test('câu đố: lời giải hợp lệ, kết thúc ở nước của người giải, chủ đề có bài giảng', () => {
-  assert.ok(PUZZLES.length > 0);
-  for (const [fen, solution, theme, rating] of PUZZLES) {
-    const pos = new Position(fen), moves = solution.split(' ');
-    assert.equal(moves.length % 2, 1, fen);
-    for (const uci of moves) assert.ok(pos.makeMove(pos.parseMove(uci)), `${fen} ${uci}`);
-    if (theme.startsWith('mate')) assert.ok(pos.inCheck() && !pos.legalMoves().length, fen);
-    assert.ok(TACTIC_LESSONS[theme], theme);
-    assert.ok(rating > 0);
+test('bài cơ bản: thế cờ và bài tập đều đi được', () => {
+  for (const { id, fen, tasks } of BASICS) {
+    assert.ok(new Position(fen), id);
+    for (const [start, uci, prompt] of tasks) {
+      const pos = new Position(start);
+      assert.ok(pos.makeMove(pos.parseMove(uci)), `${id} ${uci}`);
+      if (/chiếu hết/i.test(prompt)) assert.ok(pos.inCheck() && !pos.legalMoves().length, `${id} ${uci}`);
+    }
   }
+});
+
+test('câu đố: nước đi hợp lệ, kết thúc ở nước của người giải, chủ đề có bài giảng', () => {
+  const rows = PUZZLES.split('\n');
+  assert.ok(rows.length > 5000);
+  assert.equal(new Set(rows.map((row) => row.split('|')[0])).size, rows.length);
+  for (const row of rows) {
+    const [id, fen, line, rating, codes] = row.split('|'), pos = new Position(`${fen} 0 1`), moves = line.split(' '), themes = [...codes].map((c) => KEYS[CODES.indexOf(c)]);
+    assert.equal(moves.length % 2, 0, id);
+    for (const uci of moves) assert.ok(pos.makeMove(pos.parseMove(uci)), `${id} ${uci}`);
+    if (themes.some((name) => name.startsWith('mate'))) assert.ok(pos.inCheck() && !pos.legalMoves().length, id);
+    assert.ok(themes.length && themes.every((name) => TACTIC_LESSONS[name]), id);
+    assert.ok(Number(rating) > 0, id);
+  }
+  for (const { group } of Object.values(TACTIC_LESSONS)) assert.ok(THEME_GROUPS[group]);
+});
+
+test('làm sạch FEN do người dùng nhập', () => {
+  assert.equal(cleanFen(` ${START_FEN} `), START_FEN);
+  assert.equal(cleanFen('4k3/8/8/8/8/8/8/4K3'), '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
+  assert.equal(cleanFen('4k3/8/8/8/8/8/8/4K3 w KQkq e6 0 1'), '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
+  assert.throws(() => cleanFen('8/8/8/8/8/8/8/4K3 w - - 0 1'), /một vua/);
+  assert.throws(() => cleanFen('4k3/4R3/8/8/8/8/8/4K3 w - - 0 1'), /bị chiếu/);
+  assert.throws(() => cleanFen('xin chào'), /FEN không hợp lệ/);
 });

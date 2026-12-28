@@ -1,7 +1,5 @@
 // Kho khai cuộc, gambit và bẫy. Mỗi biến: [tên, "nước SAN {lời giảng cho nước ngay trước}"].
 // Mọi biến được kiểm tra bằng Stockfish trong tools/check-lessons.js.
-import { Position } from './board.js';
-import { parseSan } from './pgn.js';
 
 export const OPENINGS = [
   // ---------- Khai cuộc mở: 1.e4 e5 ----------
@@ -295,64 +293,3 @@ export const GAMES = [
     idea: 'Chiếu đôi là vũ khí mạnh nhất: vua bắt buộc phải chạy.',
     lines: [['Chiếu đôi sau khi thí hậu', '1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Qd3 e5 6. dxe5 Qa5+ 7. Bd2 Qxe5 8. O-O-O {Mời ăn e4.} Nxe4 {Dính đòn.} 9. Qd8+ {Thí hậu kéo vua ra d8.} Kxd8 10. Bg5+ {Chiếu đôi bằng xe và tượng.} Kc7 11. Bd8#']] },
 ];
-
-// ---------- Nhận tên khai cuộc ----------
-const keyOf = (fen) => fen.split(' ').slice(0, 3).join(' ');
-let book = null;
-
-// Tên chung cho các thế đầu ván mà nhiều khai cuộc cùng đi qua.
-const COMMON = [
-  ['1. e4', 'Khai cuộc tốt vua'], ['1. d4', 'Khai cuộc tốt hậu'], ['1. e4 e5', 'Khai cuộc mở'], ['1. d4 d5', 'Khai cuộc đóng'],
-  ['1. d4 Nf6', 'Hệ thống Ấn Độ'], ['1. e4 e5 2. Nf3', 'Khai cuộc mã vua'], ['1. e4 e5 2. Nf3 Nc6', 'Khai cuộc mã vua'],
-  ['1. e4 e5 2. f4', 'Gambit vua'], ['1. d4 d5 2. c4', 'Gambit hậu'], ['1. d4 Nf6 2. c4', 'Hệ thống Ấn Độ'], ['1. d4 Nf6 2. c4 e6', 'Hệ thống Ấn Độ'],
-  ['1. d4 Nf6 2. c4 g6', 'Hệ thống Ấn Độ'], ['1. e4 e5 2. Nf3 Nc6 3. Bc4', 'Khai cuộc Ý'], ['1. e4 e5 2. Bc4', 'Khai cuộc tượng'],
-  ['1. e4 e5 2. Nc3', 'Khai cuộc Vienna'], ['1. e4 e5 2. d4 exd4', 'Khai cuộc trung tâm'],
-];
-
-const sanMoves = (text) => text.replace(/\{[^}]*\}/g, ' ').split(/\s+/).map((t) => t.replace(/^\d+\.+/, '')).filter(Boolean);
-
-function walk(text, visit) {
-  const pos = new Position();
-  sanMoves(text).forEach((san, i) => {
-    const m = parseSan(pos, san);
-    if (!m) throw new Error(`Nước sai trong kho khai cuộc: ${san} (${text.slice(0, 50)})`);
-    pos.makeMove(m);
-    visit(keyOf(pos.fen()), i);
-  });
-}
-
-function buildBook() {
-  book = new Map();
-  for (const [moves, name] of COMMON) {
-    let last;
-    walk(moves, (key) => { last = key; });
-    book.set(last, { name, id: null });
-  }
-  // Thế mà nhiều biến cùng khai cuộc đi qua thì chỉ lấy tên khai cuộc.
-  for (const o of OPENINGS.filter((x) => x.cat !== 'trap')) {
-    for (const [line, text] of o.lines) {
-      walk(text, (key, i) => {
-        if (i < 1) { if (!book.has(key)) book.set(key, { name: 'Khai cuộc cánh', id: null }); return; }
-        const seen = book.get(key);
-        if (!seen) book.set(key, { name: `${o.name}: ${line}`, id: o.id });
-        else if (seen.id === o.id && seen.name !== `${o.name}: ${line}`) seen.name = o.name;
-        else if (seen.id && seen.id !== o.id) seen.shared = true;
-      });
-    }
-  }
-}
-
-// Khai cuộc của ván: thế khớp muộn nhất. Trả về { name, id, ply } hoặc null.
-export function openingOf(fens) {
-  if (!book) buildBook();
-  for (let i = Math.min(fens.length, 30) - 1; i > 0; i--) {
-    const hit = book.get(keyOf(fens[i]));
-    if (hit) return { ...hit, ply: i };
-  }
-  return null;
-}
-
-export const inBook = (fen) => {
-  if (!book) buildBook();
-  return book.has(keyOf(fen));
-};

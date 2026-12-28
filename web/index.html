@@ -2,26 +2,38 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyOwnEngine: đấu cờ với máy và xem lại ván</title>
-  <link rel="icon" href="web/pieces/tcns/wN.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyOwnEngine: chơi cờ, giải câu đố, học và phân tích ván</title>
+  <meta name="description" content="Chơi cờ vua với máy hoặc với bạn qua link, giải câu đố, học khai cuộc và phân tích ván từ Chess.com, Lichess. Miễn phí, không cần tài khoản.">
+  <meta name="theme-color" content="#21201d">
+  <meta property="og:title" content="MyOwnEngine">
+  <meta property="og:description" content="Chơi cờ, giải câu đố, học khai cuộc và phân tích ván. Miễn phí, không cần tài khoản.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://my-own-engine-jp6e.vercel.app/web/icons/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="web/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="web/icons/icon-180.png">
   <link rel="manifest" href="web/manifest.webmanifest">
-  <meta name="theme-color" content="#262522">
   <link rel="stylesheet" href="web/style.css">
 </head>
-<body>
+<body data-view="page" data-page="home">
   <nav id="nav" aria-label="Trang">
-    <a class="logo" href="./"><img data-piece="wN" alt=""><b>MyOwn<br>Engine</b></a>
-    <button type="button" data-tab="play"><svg viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 2.500 7.100C15 13 16.500 16 19 18v3H5v-3c2.500-2 4-5 4.500-8.900A4 4 0 0 1 12 2z"/></svg><span>Chơi</span></button>
-    <button type="button" data-tab="puzzle"><svg viewBox="0 0 24 24"><path d="M10 3a2.500 2.500 0 0 1 4 2v1h5v5h-1a2.500 2.500 0 1 0 0 5h1v5h-5v-1a2.500 2.500 0 1 0-5 0v1H4v-5h1a2.500 2.500 0 1 0 0-5H4V6h5V5a2.500 2.500 0 0 1 1-2z"/></svg><span>Câu đố</span></button>
-    <button type="button" data-tab="learn"><svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.900V17h2V9zM5 13.200v4L12 21l7-3.800v-4L12 17z"/></svg><span>Học</span></button>
-    <button type="button" data-tab="user" data-group="review"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.500 7 .9-5.100 4.900 1.300 7L12 18l-6.200 3.300 1.300-7L2 9.400l7-.9z"/></svg><span>Xem lại</span></button>
-    <button type="button" data-tab="profile"><svg viewBox="0 0 24 24"><path d="M12 3a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3 21c0-5 4-7.500 9-7.500s9 2.500 9 7.500z"/></svg><span>Hồ sơ</span></button>
+    <a class="logo" href="#/"><img data-piece="wN" alt=""><b>MyOwn<br>Engine</b></a>
+    <a data-page="home" href="#/"><svg viewBox="0 0 24 24"><path d="M12 3L2 11.500h3V21h5.500v-6h3v6H19v-9.500h3z"/></svg><span>Trang chủ</span></a>
+    <a data-page="play" href="#/choi"><svg viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 2.500 7.100C15 13 16.500 16 19 18v3H5v-3c2.500-2 4-5 4.500-8.900A4 4 0 0 1 12 2z"/></svg><span>Chơi</span></a>
+    <a data-page="puzzle" href="#/cau-do"><svg viewBox="0 0 24 24"><path d="M10 3a2.500 2.500 0 0 1 4 2v1h5v5h-1a2.500 2.500 0 1 0 0 5h1v5h-5v-1a2.500 2.500 0 1 0-5 0v1H4v-5h1a2.500 2.500 0 1 0 0-5H4V6h5V5a2.500 2.500 0 0 1 1-2z"/></svg><span>Câu đố</span></a>
+    <a data-page="learn" href="#/hoc"><svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.900V17h2V9zM5 13.200v4L12 21l7-3.800v-4L12 17z"/></svg><span>Học</span></a>
+    <a data-page="review" href="#/xem-lai"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 0 4.900 14.300l5.400 5.400 1.400-1.400-5.400-5.400A8 8 0 0 0 10 2zm0 2.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11z"/></svg><span>Phân tích</span></a>
+    <a data-page="profile" href="#/ho-so"><svg viewBox="0 0 24 24"><path d="M12 3a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3 21c0-5 4-7.500 9-7.500s9 2.500 9 7.500z"/></svg><span>Hồ sơ</span></a>
+    <button type="button" data-open-settings><svg viewBox="0 0 24 24"><path d="M10 2h4l.5 3 1.800.8 2.500-1.800 2.800 2.800-1.800 2.500.8 1.800 3 .5v4l-3 .5-.8 1.800 1.800 2.500-2.800 2.800-2.500-1.800-1.800.8-.5 3h-4l-.5-3-1.800-.8L5 21.400 2.200 18.600 4 16.100l-.8-1.800L.2 14v-4l3-.5.8-1.800L2.200 5.200 5 2.400l2.500 1.800 2-.8zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg><span>Cài đặt</span></button>
   </nav>
-  <main>
+
+  <main id="stage">
     <div id="player-top" class="player"></div>
     <div class="board-row">
-      <div id="evalbar" title="Đánh giá"><div id="evalfill"></div><span id="evaltext"></span></div>
+      <div id="evalbar" title="Bên nào đang hơn"><div id="evalfill"></div><span id="evaltext"></span></div>
       <div id="board-wrap">
         <div id="board"></div>
         <svg id="arrows" viewBox="0 0 8 8"></svg>
@@ -32,142 +44,29 @@
     <div id="player-bottom" class="player"></div>
   </main>
 
-  <div id="tools">
-    <button type="button" id="show-tactics" class="ghost" title="Hiện đòn chiến thuật trên bàn (T)"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></button>
-    <button type="button" id="gear" class="ghost" title="Cài đặt">
-      <svg viewBox="0 0 24 24"><path d="M10 2h4l.5 3 1.8.8 2.5-1.8 2.8 2.8-1.8 2.5.8 1.8 3 .5v4l-3 .5-.8 1.8 1.8 2.5-2.8 2.8-2.5-1.8-1.8.8-.5 3h-4l-.5-3-1.8-.8L5 21.400 2.200 18.600 4 16.100l-.8-1.800L.2 14v-4l3-.5.8-1.8L2.200 5.200 5 2.400l2.500 1.800 2-.8zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>
-    </button>
-    <button type="button" id="flip" class="ghost" title="Lật bàn (F)">
-      <svg viewBox="0 0 24 24"><path d="M7 3l5 5H9v9H5V8H2zM17 21l-5-5h3V7h4v9h3z"/></svg>
-    </button>
-  </div>
-
   <aside id="panel">
     <header>
-      <button type="button" id="nav-back" class="ghost" title="Quay lại">
-        <svg viewBox="0 0 24 24"><path d="M11 4l-8 8 8 8 2-2-4.500-4.500H21v-3H8.500L13 6z"/></svg>
-      </button>
-      <h1><span class="star">★</span> <span id="title">MyOwnEngine</span></h1>
-      <button type="button" id="search" class="ghost" title="Tìm ván">
-        <svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 0 4.900 14.300l5.400 5.400 1.400-1.400-5.400-5.400A8 8 0 0 0 10 2zm0 2.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11z"/></svg>
-      </button>
+      <button type="button" id="back" class="ghost" title="Quay lại" aria-label="Quay lại"><svg viewBox="0 0 24 24"><path d="M11 4l-8 8 8 8 2-2-4.500-4.500H21v-3H8.500L13 6z"/></svg></button>
+      <h1 id="title"></h1>
+      <button type="button" id="share" class="ghost" title="Chia sẻ, chép PGN" aria-label="Chia sẻ"><svg viewBox="0 0 24 24"><path d="M12 2l5 5-1.800 1.800L13.300 7v9h-2.600V7L8.800 8.800 7 7zM5 11h3v2.500H6.500v6h11v-6H16V11h4v11H4V11z"/></svg></button>
+      <button type="button" id="flip" class="ghost" title="Lật bàn (F)" aria-label="Lật bàn"><svg viewBox="0 0 24 24"><path d="M7 3l5 5H9v9H5V8H2zM17 21l-5-5h3V7h4v9h3z"/></svg></button>
+      <button type="button" class="ghost" data-open-settings title="Cài đặt" aria-label="Cài đặt"><svg viewBox="0 0 24 24"><path d="M10 2h4l.5 3 1.800.8 2.500-1.800 2.800 2.800-1.800 2.500.8 1.800 3 .5v4l-3 .5-.8 1.800 1.800 2.500-2.800 2.800-2.500-1.800-1.800.8-.5 3h-4l-.5-3-1.800-.8L5 21.400 2.200 18.600 4 16.100l-.8-1.800L.2 14v-4l3-.5.8-1.800L2.200 5.200 5 2.400l2.500 1.800 2-.8zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg></button>
     </header>
 
-    <div id="settings" hidden>
-      <select id="engine-kind" aria-label="Engine">
-        <option value="stockfish" disabled>Stockfish (chưa cài)</option>
-        <option value="builtin" selected>Engine TCNS có sẵn</option>
-      </select>
-      <select id="speed" aria-label="Thời gian nghĩ mỗi nước">
-        <option value="smart" selected>Thông minh (nhanh, tính kỹ chỗ quan trọng)</option>
-        <option value="200">Nhanh (0,2 giây/nước)</option>
-        <option value="800">Vừa (0,8 giây/nước)</option>
-        <option value="2500">Kỹ (2,5 giây/nước)</option>
-      </select>
-      <select id="piece-set" aria-label="Bộ quân">
-        <option value="tcns">Quân: TCNS (mới)</option>
-        <option value="classic">Quân: Cổ điển</option>
-      </select>
-      <select id="board-theme" aria-label="Màu bàn cờ">
-        <option value="blue">Bàn: Xanh dương</option>
-        <option value="green">Bàn: Xanh lá</option>
-        <option value="brown">Bàn: Nâu gỗ</option>
-      </select>
-      <label><input type="checkbox" id="sound"> Âm thanh</label>
-      <label><input type="checkbox" id="coach-on"> Coach giảng khi đấu</label>
-      <small class="credits">
-        Stockfish: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">mã nguồn</a>
-        (<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPLv3</a>).
-        Quân cổ điển: Colin M.L. Burnett (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>).
-        Không liên kết với Chess.com.
-      </small>
-    </div>
-
-    <p id="status" role="status"></p>
-
-    <section id="view-import">
-      <nav class="tabs" id="review-tabs">
-        <button type="button" data-tab="user">Tài khoản</button>
-        <button type="button" data-tab="link">Link ván</button>
-        <button type="button" data-tab="pgn">PGN</button>
-        <button type="button" data-tab="fen">Thế cờ</button>
-      </nav>
-
-      <form id="form-play" data-pane="play">
-        <button type="button" id="resume" class="primary" hidden>Chơi tiếp ván dở</button>
-        <div id="bots" role="radiogroup" aria-label="Đối thủ"></div>
-        <select id="opponent" hidden></select>
-        <label>Thời gian
-          <select id="time-control">
-            <option value="">Không giới hạn</option>
-            <option value="60+0">1 phút</option>
-            <option value="180+2">3 phút + 2 giây</option>
-            <option value="300+0">5 phút</option>
-            <option value="600+0">10 phút</option>
-            <option value="900+10">15 phút + 10 giây</option>
-          </select>
-        </label>
-        <div id="side-picker" class="sides" role="radiogroup" aria-label="Bạn cầm quân">
-          <label title="Cầm Trắng"><input type="radio" name="side" value="w" checked><img data-piece="wK" alt="Trắng"></label>
-          <label title="Ngẫu nhiên"><input type="radio" name="side" value="random"><b>?</b></label>
-          <label title="Cầm Đen"><input type="radio" name="side" value="b"><img data-piece="bK" alt="Đen"></label>
-        </div>
-        <button class="primary big">Bắt đầu chơi</button>
-      </form>
-
-      <form id="form-user" data-pane="user" hidden>
-        <div class="row">
-          <input id="username" placeholder="Tên tài khoản Chess.com" autocomplete="off" required>
-          <button>Tải</button>
-        </div>
-        <div class="row">
-          <select id="month" hidden></select>
-          <select id="timeclass" hidden>
-            <option value="">Mọi thể loại</option>
-            <option value="bullet">Bullet</option>
-            <option value="blitz">Blitz</option>
-            <option value="rapid">Rapid</option>
-            <option value="daily">Daily</option>
-          </select>
-        </div>
-      </form>
-
-      <form id="form-link" data-pane="link" hidden>
-        <input id="link" placeholder="https://www.chess.com/game/live/..." autocomplete="off" required>
-        <button>Mở ván</button>
-      </form>
-
-      <form id="form-pgn" data-pane="pgn" hidden>
-        <textarea id="pgn" rows="12" placeholder="Dán PGN vào đây" required></textarea>
-        <button>Mở ván</button>
-      </form>
-
-      <form id="form-fen" data-pane="fen" hidden>
-        <textarea id="fen" rows="3" placeholder="Dán FEN, hoặc để trống để phân tích từ thế bắt đầu"></textarea>
-        <button>Mở bàn phân tích</button>
-      </form>
-
-      <div data-pane="puzzle" class="pane" hidden>
-        <div id="puzzle-head" class="numbers"></div>
-        <p id="puzzle-result" class="notice" hidden></p>
-        <div id="puzzle-modes" class="cards"></div>
-        <h3>Luyện theo chủ đề</h3>
-        <div id="puzzle-themes" class="chips"></div>
-      </div>
-
-      <div data-pane="learn" class="pane" hidden>
-        <div id="learn-tabs" class="chips"></div>
-        <input id="learn-search" type="search" placeholder="Tìm bài: Sicilian, gambit, đối vua…" autocomplete="off">
-        <div id="learn-list" class="cards"></div>
-      </div>
-
-      <div data-pane="profile" class="pane" id="profile" hidden></div>
-
-      <ul id="games" hidden></ul>
+    <section id="setup" hidden>
+      <div id="online-room" hidden></div>
+      <form id="form-play"></form>
     </section>
 
-    <section id="view-review" hidden>
-      <div class="coach">
+    <section id="game" hidden>
+      <div id="online-bar" hidden></div>
+      <div id="review-tabs" class="segments" hidden>
+        <button type="button" data-tab="report">Tổng kết</button>
+        <button type="button" data-tab="moves">Từng nước</button>
+      </div>
+      <progress id="busy" max="1" hidden></progress>
+      <div id="report" hidden></div>
+      <div id="coach">
         <svg class="avatar" viewBox="0 0 64 64" aria-hidden="true">
           <path fill="#8a6a4a" d="M10 6l12 8h20l12-8-2 20c4 6 6 12 6 18 0 12-12 18-26 18S6 56 6 44c0-6 2-12 6-18z"/>
           <ellipse cx="32" cy="48" rx="16" ry="13" fill="#d9c3a3"/>
@@ -175,61 +74,43 @@
           <circle cx="23" cy="29" r="4.500" fill="#222"/><circle cx="41" cy="29" r="4.500" fill="#222"/>
           <path fill="#e8a33d" d="M27 36h10l-5 9z"/>
         </svg>
-        <div class="bubble">
-          <div class="bubble-head">
-            <div id="verdict"></div>
-            <span id="chip"></span>
-          </div>
+        <div class="bubble" aria-live="polite">
+          <div class="bubble-head"><div id="verdict"></div><span id="chip"></span></div>
           <div id="line"></div>
         </div>
       </div>
-
+      <div id="coach-actions" class="actions" hidden></div>
+      <div id="engine-lines" hidden>
+        <div class="engine-head"><small id="engine-info"></small><button type="button" id="deeper" class="ghost">Tính sâu hơn</button></div>
+        <div id="engine-list"></div>
+      </div>
       <div id="opening-name" hidden></div>
       <ul id="tactics" hidden></ul>
-      <div id="drill-actions" class="actions" hidden></div>
-
-      <button type="button" id="analyze" class="primary">Bắt đầu xem lại</button>
-      <progress id="progress" max="1" value="0" hidden></progress>
-
-      <div id="after-game" class="actions" hidden>
-        <button type="button" id="review-game" class="primary">Xem lại ván</button>
-        <button type="button" id="new-game">Ván mới</button>
-        <button type="button" id="copy-pgn">Chép PGN</button>
-      </div>
-
-      <div class="actions">
-        <button type="button" id="takeback" title="Đi lại">↩ Đi lại</button>
-        <button type="button" id="hint" title="Gợi ý nước tốt nhất">
-          <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.700V17h8v-2.300A7 7 0 0 0 12 2zM8.500 18.500h7V20h-7zm1.500 2.500h4v1.500h-4z"/></svg>
-        </button>
-        <button type="button" id="resign" title="Đầu hàng">⚑ Đầu hàng</button>
-        <button type="button" id="forward" class="primary" title="Nước tiếp theo">
-          <svg viewBox="0 0 24 24"><path d="M13 4l8 8-8 8-2-2 4.500-4.500H3v-3h12.500L11 6z"/></svg>
-        </button>
-      </div>
-      <button type="button" id="retry" hidden>🎯 Thử tìm nước tốt hơn</button>
-      <button type="button" id="play-here" hidden>♟ Đấu với máy từ thế này</button>
-      <button type="button" id="back" hidden>↩ Về ván đấu</button>
-
-      <details id="report" hidden>
-        <summary id="report-head"></summary>
-        <table id="summary"></table>
-        <div id="advice" class="chips"></div>
-      </details>
-
       <ol id="moves"></ol>
-      <svg id="graph" hidden></svg>
+      <svg id="graph" hidden aria-label="Biểu đồ lợi thế"></svg>
+      <div id="game-actions" class="actions" hidden></div>
     </section>
 
-    <footer>
-      <button type="button" id="first" title="Về đầu (↑)"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
-      <button type="button" id="prev" title="Lùi (←)"><svg viewBox="0 0 24 24"><path d="M16 4l2 2-6 6 6 6-2 2-8-8z"/></svg></button>
-      <button type="button" id="play" title="Tự chạy (phím cách)"><svg viewBox="0 0 24 24"><path id="play-icon" d="M7 4l13 8-13 8z"/></svg></button>
-      <button type="button" id="next" title="Tiến (→)"><svg viewBox="0 0 24 24"><path d="M8 4L6 6l6 6-6 6 2 2 8-8z"/></svg></button>
-      <button type="button" id="last" title="Đến cuối (↓)"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5l11 7-11 7z"/></svg></button>
+    <section id="editor" hidden></section>
+
+    <footer id="controls" hidden>
+      <button type="button" id="first" title="Về đầu (↑)" aria-label="Về đầu"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
+      <button type="button" id="prev" title="Lùi (←)" aria-label="Lùi"><svg viewBox="0 0 24 24"><path d="M16 4l2 2-6 6 6 6-2 2-8-8z"/></svg></button>
+      <button type="button" id="auto" title="Tự chạy (phím cách)" aria-label="Tự chạy"><svg viewBox="0 0 24 24"><path id="auto-icon" d="M7 4l13 8-13 8z"/></svg></button>
+      <button type="button" id="next" title="Tiến (→)" aria-label="Tiến"><svg viewBox="0 0 24 24"><path d="M8 4L6 6l6 6-6 6 2 2 8-8z"/></svg></button>
+      <button type="button" id="last" title="Đến cuối (↓)" aria-label="Đến cuối"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5l11 7-11 7z"/></svg></button>
     </footer>
   </aside>
 
+  <div id="page">
+    <section id="page-home" hidden></section>
+    <section id="page-puzzle" hidden></section>
+    <section id="page-learn" hidden></section>
+    <section id="page-review" hidden></section>
+    <section id="page-profile" hidden></section>
+  </div>
+
+  <div id="toast" role="status"></div>
   <script type="module" src="web/app.js"></script>
 </body>
 </html>

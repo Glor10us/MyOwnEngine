@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { Position } from '../src/board.js';
 import { parsePgn, parseSan, toSan, uciLineToSan, toPgn } from '../src/pgn.js';
 import { judgeMove } from '../src/analysis.js';
 import { parseGameUrl } from '../src/chesscom.js';
-import { createApp } from '../src/server.js';
+import { createApp, STATIC } from '../src/server.js';
 import { findStockfish, StockfishPool } from '../src/stockfish.js';
 
 const PGN = `[Event "Live Chess"]
@@ -69,8 +70,16 @@ test('máy chủ chỉ phục vụ tệp được phép', async () => {
     }).on('error', reject).end();
   });
   try {
-    for (const path of ['/', '/web/app.js', '/web/style.css', '/web/analysis-worker.js', '/src/engine.js', '/web/pieces/wN.svg', '/web/pieces/tcns/bQ.svg', '/web/play.js', '/web/sound.js', '/src/game.js']) {
+    for (const path of ['/', '/web/app.js', '/web/style.css', '/web/analysis-worker.js', '/src/engine.js', '/web/pieces/wN.svg', '/web/pieces/tcns/bQ.svg', '/web/play.js', '/web/sound.js', '/src/game.js', '/src/opening-names.js', '/web/icons/icon-192.png', '/web/manifest.webmanifest']) {
       assert.equal(await get(path), 200, path);
+    }
+    // Mọi mô-đun mà giao diện nạp đều phải có trong danh sách.
+    for (const [path, file] of STATIC) {
+      if (!file.endsWith('.js')) continue;
+      for (const [, target] of readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/(?:from |import\()'(\.[^']+)'/g)) {
+        const wanted = new URL(target, `http://x${path}`).pathname;
+        if (wanted !== '/src/uci-pool.js') assert.ok(STATIC.has(wanted), `${file} cần ${wanted}`);
+      }
     }
     assert.equal(await get('/package.json'), 404);
     assert.equal(await get('/web/../package.json'), 404);

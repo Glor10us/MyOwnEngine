@@ -46,3 +46,29 @@ export function timeoutResult(fen, loser) {
   return bare ? { score: '1/2-1/2', reason: 'hết giờ, đối phương chỉ còn vua' }
     : { score: WINNER[loser === 'w' ? 'b' : 'w'], reason: 'hết giờ' };
 }
+
+// ---------- Kết quả ghi trong PGN ----------
+
+// Lý do kết thúc theo cách ghi của Chess.com và Lichess. Thứ tự quan trọng: dòng đặc biệt đứng trước.
+const REASONS = [
+  [/checkmate/i, 'mate', 'chiếu hết'], [/resign/i, 'resign', 'đầu hàng'], [/timeout vs/i, 'draw', 'hết giờ, bên kia không đủ quân chiếu hết'],
+  [/on time|time forfeit/i, 'time', 'hết giờ'], [/abandon/i, 'resign', 'bỏ ván'], [/repetition/i, 'draw', 'lặp lại ba lần'], [/stalemate/i, 'draw', 'hết nước đi'],
+  [/agreement/i, 'draw', 'thỏa thuận hòa'], [/insufficient/i, 'draw', 'không đủ quân chiếu hết'], [/50-move|fifty/i, 'draw', 'luật 50 nước'],
+];
+const OWN = { 'chiếu hết': 'mate', 'đầu hàng': 'resign' };
+
+// { winner: 'w' | 'b' | null, white, black, score, how: 'mate' | 'resign' | 'time' | 'draw', reason }, hoặc null nếu ván chưa xong.
+export function outcomeOf({ headers, moves }) {
+  const points = { '1-0': ['1', '0'], '0-1': ['0', '1'], '1/2-1/2': ['½', '½'] }[headers?.Result];
+  if (!points) return null;
+  const winner = points[0] === '1' ? 'w' : points[0] === '0' ? 'b' : null;
+  const term = headers.Termination ?? '';
+  let how = winner ? 'resign' : 'draw', reason = '';
+  const known = REASONS.find(([pattern]) => pattern.test(term));
+  if (known) [, how, reason] = known;
+  else if (/[^\x00-\x7f]/.test(term)) { reason = term; how = !winner ? 'draw' : term.startsWith('hết giờ') ? 'time' : OWN[term] ?? 'resign'; } // ván chơi ở đây ghi sẵn tiếng Việt
+  else if (moves?.at(-1)?.san.endsWith('#')) { how = 'mate'; reason = 'chiếu hết'; }
+  else if (winner && /normal/i.test(term)) reason = 'đầu hàng';
+  if (!winner) how = 'draw';
+  return { winner, white: points[0], black: points[1], score: points.join(' – '), how, reason };
+}

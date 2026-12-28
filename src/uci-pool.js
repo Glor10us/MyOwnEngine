@@ -6,6 +6,7 @@ class UciEngine {
   constructor(connect, hashMB) {
     this.threads = 1;
     this.elo = 0; // 0 = không giới hạn sức
+    this.multipv = 1;
     this.dead = false;
     this.listener = null;
     this.link = connect((line) => this.listener?.(line), () => {
@@ -50,8 +51,18 @@ const toWhite = (kind, value, side) => {
 // Giới hạn sức hợp lệ của Stockfish; 0 nếu không yêu cầu.
 const limitElo = (elo) => (Number.isFinite(elo) ? Math.round(Math.max(1320, Math.min(3190, elo))) : 0);
 
+const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
+
+// "info depth 12 … multipv 2 score cp 31 … pv e2e4 e7e5"; bỏ các dòng chỉ báo cận trên/cận dưới.
+function parseInfo(line) {
+  if (!line.startsWith('info ') || /\b(?:lower|upper)bound\b/.test(line)) return null;
+  const m = line.match(/\bdepth (\d+) .*?\bscore (cp|mate) (-?\d+).*? pv (.+)$/);
+  if (!m) return null;
+  return { depth: Number(m[1]), kind: m[2], value: Number(m[3]), pv: m[4].trim().split(' '), rank: Number(line.match(/ multipv (\d+) /)?.[1] ?? 1) };
+}
+
 // Kiểm tra dữ liệu vào và dựng lại từ đầu, để không chuỗi lạ nào lọt được vào lệnh UCI.
-function prepare({ fen, moves = [], movetime }) {
+function prepare({ fen, moves = [], movetime, depth, multipv }) {
   if (typeof fen !== 'string' || !Array.isArray(moves) || moves.length > 2000) throw new TypeError('Yêu cầu không hợp lệ');
   const pos = new Position(fen);
   const start = pos.fen();
@@ -60,9 +71,9 @@ function prepare({ fen, moves = [], movetime }) {
     if (!m) throw new TypeError('Nước đi không hợp lệ');
     pos.makeMove(m);
   }
-  const time = Math.round(Math.max(50, Math.min(30000, Number(movetime) || 500)));
   const command = `position fen ${start}${moves.length ? ` moves ${moves.join(' ')}` : ''}`;
-  return { pos, command, movetime: time };
+  const limit = Number.isFinite(depth) ? ` depth ${clamp(depth, 1, 60)}` : '';
+  return { pos, command, go: `go movetime ${clamp(Number(movetime) || 500, 50, 30000)}${limit}`, multipv: clamp(Number(multipv) || 1, 1, 5) };
 }
 
 export class UciPool {
@@ -102,8 +113,10 @@ export class UciPool {
   }
 
   // Trả về cùng dạng kết quả với engine trong trình duyệt: { score (phía Trắng), best, pv, depth }.
+  // request.multipv > 1 thì có thêm lines: các biến tốt nhất, mỗi biến { score, pv, depth }.
+  // request.depth: dừng sớm khi đủ độ sâu, movetime vẫn là giới hạn trên.
   async analyze(request, { signal, threads = 1 } = {}) {
-    const { pos, command, movetime } = prepare(request);
+    const { pos, command, go, multipv } = prepare(request);
     const side = pos.side === 0 ? 'w' : 'b';
     const elo = limitElo(request.elo);
     if (!pos.legalMoves().length) {
@@ -122,17 +135,23 @@ export class UciPool {
         if (elo) setup.push(`setoption name UCI_Elo value ${elo}`);
         proc.elo = elo;
       }
-      let info = null;
-      const done = proc.command([...setup, command, `go movetime ${movetime}`], 'bestmove', (line) => {
-        const m = line.match(/^info .*?\bdepth (\d+) .*?\bscore (cp|mate) (-?\d+)(?!.*(?:lowerbound|upperbound)).*? pv (.+)$/);
-        if (m) info = { depth: Number(m[1]), kind: m[2], value: Number(m[3]), pv: m[4].trim().split(' ') };
+      if (proc.multipv !== multipv) setup.push(`setoption name MultiPV value ${(proc.multipv = multipv)}`);
+      const infos = [];
+      const done = proc.command([...setup, command, go], 'bestmove', (line) => {
+        const info = parseInfo(line);
+        if (info) infos[info.rank - 1] = info;
       });
       signal?.addEventListener('abort', stop);
       const best = (await done).split(' ')[1];
+      const info = infos[0];
       // Bị hủy ngay thì Stockfish chưa kịp báo điểm; không ai còn chờ kết quả này.
       if (!info && signal?.aborted) return null;
       if (!info) throw new Error('Stockfish không trả về đánh giá');
-      return { score: toWhite(info.kind, info.value, side), best, pv: info.pv[0] === best ? info.pv : [best], depth: info.depth };
+      const line = (i) => ({ score: toWhite(i.kind, i.value, side), pv: i.pv, depth: i.depth });
+      return {
+        score: toWhite(info.kind, info.value, side), best, pv: info.pv[0] === best ? info.pv : [best], depth: info.depth,
+        ...(multipv > 1 && { lines: infos.filter(Boolean).map(line) }),
+      };
     } finally {
       signal?.removeEventListener('abort', stop);
       this.release(proc);

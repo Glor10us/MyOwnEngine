@@ -4,7 +4,7 @@ import { Position, START_FEN } from '../src/board.js';
 import { parsePgn } from '../src/pgn.js';
 import { winPercent, formatScore } from '../src/analysis.js';
 import { OPENINGS, GAMES } from '../src/openings.js';
-import { ENDGAMES, STRATEGY } from '../src/lessons.js';
+import { BASICS, ENDGAMES, STRATEGY } from '../src/lessons.js';
 import { findStockfish, StockfishPool, POOL_SIZE } from '../src/stockfish.js';
 
 const pool = new StockfishPool(findStockfish(), POOL_SIZE);
@@ -27,6 +27,12 @@ await Promise.all(OPENINGS.map(async (o) => {
   }
 }));
 for (const g of GAMES) parsePgn(g.lines[0][1]);
+// Bài tập cơ bản: nước được chấm đúng phải là nước máy cũng thấy tốt.
+await Promise.all(BASICS.flatMap(({ id, tasks }) => tasks.map(async ([fen, uci]) => {
+  const [a, b] = await Promise.all([pool.analyze({ fen, movetime: 300 }), pool.analyze({ fen, moves: [uci], movetime: 300 })]);
+  const loss = winPercent(a.score) - winPercent(b.score);
+  if (loss > 5) report(`CƠ BẢN ${id}: ${uci} mất ${loss.toFixed(0)}%, nên ${a.best}`);
+})));
 await Promise.all(ENDGAMES.map(async (e) => {
   const { score } = await pool.analyze({ fen: e.fen, movetime: 2000 });
   const win = score.mate !== undefined ? score.winner === e.side : score.cp * (e.side === 'w' ? 1 : -1) > 150;

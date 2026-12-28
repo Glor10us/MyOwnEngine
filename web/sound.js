@@ -1,12 +1,7 @@
 // Âm thanh tổng hợp bằng Web Audio, không cần tệp âm thanh.
-let ctx = null;
-let enabled = localStorage.getItem('sound') !== 'off';
+import { prefs } from './prefs.js';
 
-export const soundEnabled = () => enabled;
-export function setSound(on) {
-  enabled = on;
-  localStorage.setItem('sound', on ? 'on' : 'off');
-}
+let ctx = null, out = null;
 
 // Tiếng gõ gỗ: nhiễu lọc dải ngắn cộng một nốt trầm tắt nhanh.
 function knock(at, freq, volume) {
@@ -16,7 +11,7 @@ function knock(at, freq, volume) {
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
   const noise = new AudioBufferSourceNode(ctx, { buffer });
   const filter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: freq * 5, Q: 1.2 });
-  noise.connect(filter).connect(new GainNode(ctx, { gain: volume })).connect(ctx.destination);
+  noise.connect(filter).connect(new GainNode(ctx, { gain: volume })).connect(out);
   noise.start(at);
   tone(at, freq, 0.07, volume * 0.7);
 }
@@ -26,7 +21,7 @@ function tone(at, frequency, length, volume) {
   gain.gain.setValueAtTime(volume, at);
   gain.gain.exponentialRampToValueAtTime(0.001, at + length);
   const osc = new OscillatorNode(ctx, { frequency });
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(out);
   osc.start(at);
   osc.stop(at + length);
 }
@@ -44,10 +39,15 @@ const SOUNDS = {
 };
 
 export function playSound(name) {
-  if (!enabled) return;
+  if (!prefs.sound) return;
   try {
-    ctx ??= new AudioContext();
+    if (!ctx) {
+      ctx = new AudioContext();
+      out = new GainNode(ctx);
+      out.connect(ctx.destination);
+    }
     ctx.resume();
+    out.gain.value = prefs.volume;
     SOUNDS[name](ctx.currentTime + 0.005);
   } catch { /* trình duyệt không cho phát tiếng thì bỏ qua */ }
 }
