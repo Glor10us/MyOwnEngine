@@ -15,8 +15,11 @@ for (const file of files.filter((f) => f !== 'web/index.html')) {
   cpSync(join(ROOT, file), join(DIST, file), { recursive: true });
 }
 // Đánh dấu để giao diện biết không có máy chủ cục bộ.
-const html = readFileSync(join(ROOT, 'web/index.html'), 'utf8').replace('<html lang="vi">', '<html lang="vi" data-hosted>');
-if (!html.includes('data-hosted')) throw new Error('Không gắn được data-hosted vào index.html');
+// Tải trước mọi mô-đun cùng lúc, thay vì để trình duyệt lần theo từng lệnh import. Tệp nặng chỉ nạp khi cần thì bỏ qua.
+const preload = files.filter((f) => f.endsWith('.js') && !/puzzles\.js$|opening-names|analysis-worker|src\/engine|src\/eval/.test(f) || f === 'web/puzzles.js')
+  .map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('');
+const html = readFileSync(join(ROOT, 'web/index.html'), 'utf8').replace('<html lang="vi">', '<html lang="vi" data-hosted>').replace('</head>', () => `${preload}</head>`);
+if (!html.includes('data-hosted') || !html.includes('modulepreload')) throw new Error('Không gắn được data-hosted vào index.html');
 writeFileSync(join(DIST, 'index.html'), html);
 
 // Tệp chạy nền để mở được khi mất mạng; Stockfish nặng nên chỉ lưu khi đã dùng tới.
