@@ -1,0 +1,15 @@
+{
+  "name": "tcns-chess-engine",
+  "version": "1.0.0",
+  "description": "Engine cờ vua UCI viết bằng JavaScript thuần (Node.js), không phụ thuộc thư viện",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "web": "node src/server.js",
+    "build": "node tools/build-web.js",
+    "uci": "node src/uci.js",
+    "play": "node src/play.js",
+    "test": "node --test test/engine.test.js test/web.test.js test/game.test.js"
+  }
+}

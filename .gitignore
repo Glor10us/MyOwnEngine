@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.vercel/
+.env*
+# Stockfish cho máy cá nhân (~100 MB), tải riêng theo README
+engines/

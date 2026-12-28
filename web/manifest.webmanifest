@@ -1,0 +1,17 @@
+{
+  "name": "MyOwnEngine",
+  "short_name": "MyOwnEngine",
+  "description": "Đấu cờ với máy và xem lại ván",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#302e2b",
+  "theme_color": "#262522",
+  "icons": [
+    {
+      "src": "/web/pieces/tcns/wN.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
