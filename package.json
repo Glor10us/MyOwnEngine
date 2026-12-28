@@ -10,6 +10,6 @@
     "build": "node tools/build-web.js",
     "uci": "node src/uci.js",
     "play": "node src/play.js",
-    "test": "node --test test/engine.test.js test/web.test.js test/game.test.js"
+    "test": "node --test test/engine.test.js test/web.test.js test/game.test.js test/lessons.test.js"
   }
 }

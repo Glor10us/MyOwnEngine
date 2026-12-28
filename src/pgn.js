@@ -38,7 +38,16 @@ const normalize = (s) => s.replace(/0/g, 'O').replace(/[+#!?=]/g, '');
 export function parseSan(pos, san) {
   const want = normalize(san);
   const legal = pos.legalMoves();
-  return legal.find((m) => normalize(sanBase(pos, m, legal)) === want) || 0;
+  const exact = legal.find((m) => normalize(sanBase(pos, m, legal)) === want);
+  if (exact) return exact;
+  // Có phần mềm ghi thừa cột/hàng xuất phát ("Nge7" dù mã kia đang bị ghim): vẫn nhận nếu chỉ khớp một nước.
+  const p = want.match(/^([NBRQK])([a-h]?)([1-8]?)x?([a-h][1-8])$/);
+  if (!p) return 0;
+  const found = legal.filter((m) => {
+    const from = square(m & 127);
+    return LETTER[pos.sq[m & 127] & 7] === p[1] && square((m >> 7) & 127) === p[4] && (!p[2] || from[0] === p[2]) && (!p[3] || from[1] === p[3]);
+  });
+  return found.length === 1 ? found[0] : 0;
 }
 
 // Đổi dãy nước UCI (ví dụ biến chính của engine) sang SAN, bắt đầu từ `fen`.
@@ -77,7 +86,11 @@ export function parsePgn(text) {
     else if (variation > 0) continue;
     else if (token[0] === '{') {
       const clk = token.match(/\[%clk\s+([\d:.]+)\]/);
-      if (clk && moves.length) moves[moves.length - 1].clock = clk[1];
+      const last = moves.at(-1);
+      if (clk && last) last.clock = clk[1];
+      // Lời bình bằng chữ, bỏ các lệnh dạng [%...].
+      const note = token.slice(1, -1).replace(/\[%[^\]]*\]/g, '').trim();
+      if (note && last) last.note = note;
     } else if (token[0] === ';' || token[0] === '$') continue;
     else if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token)) break;
     else {

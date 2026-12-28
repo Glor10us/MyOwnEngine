@@ -5,17 +5,19 @@ import { toSan } from '../src/pgn.js';
 import { gameResult, timeoutResult } from '../src/game.js';
 import { moveSound, playSound } from './sound.js';
 
-// weak: engine của dự án nhìn nông và cộng sai số. elo: giới hạn sức của Stockfish.
+// Đối thủ máy. weak: engine của dự án nhìn nông và cộng sai số. limit: Elo giới hạn của Stockfish.
 // ms: thời gian nghĩ; fallback: thời gian cho engine của dự án khi không có Stockfish.
+// elo của bốn bạn đầu là ước lượng từ các trận đấu thử giữa các cấp.
 export const LEVELS = [
-  { id: 'l1', name: 'Mới chơi', weak: { depth: 1, noise: 260 } },
-  { id: 'l2', name: 'Dễ', weak: { depth: 1, noise: 110 } },
-  { id: 'l3', name: 'Trung bình', weak: { depth: 2, noise: 60 } },
-  { id: 'l4', name: 'Khá', elo: 1500, ms: 400, fallback: 40 },
-  { id: 'l5', name: 'Giỏi', elo: 1800, ms: 500, fallback: 120 },
-  { id: 'l6', name: 'Cao thủ', elo: 2200, ms: 700, fallback: 400 },
-  { id: 'l7', name: 'Kiện tướng', elo: 2700, ms: 1000, fallback: 1200 },
-  { id: 'l8', name: 'Tối đa', ms: 1500, fallback: 3000 },
+  { id: 'l1', name: 'Bé Na', face: '🐣', elo: 400, about: 'Mới học luật, hay để quên quân.', weak: { depth: 1, noise: 260 } },
+  { id: 'l2', name: 'Cậu Tí', face: '🐢', elo: 750, about: 'Biết ăn quân treo, chưa biết tính xa.', weak: { depth: 1, noise: 110 } },
+  { id: 'l2b', name: 'Chị Mai', face: '🐰', elo: 1050, about: 'Chơi vui vẻ, thỉnh thoảng sơ hở.', weak: { depth: 2, noise: 130 } },
+  { id: 'l3', name: 'Anh Khoa', face: '🦊', elo: 1350, about: 'Thích gài đòn hai nước.', weak: { depth: 2, noise: 60 } },
+  { id: 'l4', name: 'Thầy Lâm', face: '🐼', elo: 1500, limit: 1500, about: 'Chơi chắc, ít khi tặng quân.', ms: 400, fallback: 40 },
+  { id: 'l5', name: 'Cô Vân', face: '🦉', elo: 1800, limit: 1800, about: 'Kỳ thủ câu lạc bộ, giỏi chiến thuật.', ms: 500, fallback: 120 },
+  { id: 'l6', name: 'Hổ Vằn', face: '🐯', elo: 2200, limit: 2200, about: 'Tấn công không ngừng.', ms: 700, fallback: 400 },
+  { id: 'l7', name: 'Rồng Xanh', face: '🐉', elo: 2700, limit: 2700, about: 'Trình độ đại kiện tướng.', ms: 1000, fallback: 1200 },
+  { id: 'l8', name: 'Stockfish', face: '🤖', elo: 3200, about: 'Engine hết sức. Chúc may mắn!', ms: 1500, fallback: 3000 },
 ];
 
 const SAVE_KEY = 'play';
@@ -37,14 +39,14 @@ export function savedGame() {
 }
 
 // think(level, request) trả về { promise, cancel }; onTick(clock) chạy khi đồng hồ nhảy.
-export function createPlay({ state, render, think, onTick, onError }) {
+export function createPlay({ state, render, think, onTick, onError, onFinish, onTurn }) {
   let turnStart = 0;
   let pending = null;
   let timer = null;
 
   const active = () => !!state.play && !state.play.result;
   const moves = () => state.game.moves;
-  const lastFen = () => moves().at(-1)?.fen ?? START_FEN;
+  const lastFen = () => moves().at(-1)?.fen ?? state.game.startFen;
   const turn = () => lastFen().split(' ')[1];
   const isHuman = (color) => state.play.color === 'both' || state.play.color === color;
   const atEnd = () => state.ply === moves().length;
@@ -58,10 +60,11 @@ export function createPlay({ state, render, think, onTick, onError }) {
   }
 
   function save() {
+    if (state.play?.lesson) return; // bài luyện không đè lên ván đang dở
     if (!active()) return localStorage.removeItem(SAVE_KEY);
     const { color, level, tc, clock } = state.play;
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      color, level, tc,
+      color, level, tc, startFen: state.game.startFen,
       clock: clock && { w: remaining('w'), b: remaining('b') },
       moves: moves().map((m) => [m.uci, m.clock]),
     }));
@@ -92,9 +95,10 @@ export function createPlay({ state, render, think, onTick, onError }) {
     state.play.showResult = true;
     state.game.headers.Result = result.score;
     state.selected = state.promo = null;
-    state.hint = false;
+    state.hint = 0;
     save();
     playSound('end');
+    onFinish(result);
     render();
   }
 
@@ -126,20 +130,21 @@ export function createPlay({ state, render, think, onTick, onError }) {
     // Đang tua lại xem nước cũ thì không giật về cuối ván.
     if (follow) state.ply = moves().length;
     state.selected = state.promo = null;
-    state.hint = false;
+    state.hint = 0;
     moveSound(entry.san);
-    const result = gameResult([START_FEN, ...moves().map((m) => m.fen)]);
+    const result = gameResult([state.game.startFen, ...moves().map((m) => m.fen)]);
     if (result) return finish(result);
     save();
     render();
     next();
+    if (isHuman(turn())) onTurn();
   }
 
   async function next() {
     if (!active() || isHuman(turn()) || pending) return;
     const level = LEVELS.find((l) => l.id === state.play.level);
     const left = remaining(turn());
-    const request = { fen: START_FEN, moves: moves().map((m) => m.uci) };
+    const request = { fen: state.game.startFen, moves: moves().map((m) => m.uci) };
     const budget = left === null ? Infinity : left / 25;
     const job = pending = think(level, request, budget);
     render();
@@ -157,21 +162,24 @@ export function createPlay({ state, render, think, onTick, onError }) {
     }
   }
 
-  function begin({ color, level, tc, clock, moves: list = [] }) {
+  // lesson: { id, goal, hold } khi đấu để luyện một thế cờ.
+  function begin({ color, level, tc = null, clock, moves: list = [], startFen = START_FEN, lesson = null }) {
     leave();
     const levelName = LEVELS.find((l) => l.id === level).name;
-    const name = (c) => (color === 'both' ? (c === 'w' ? 'Trắng' : 'Đen') : c === color ? 'Bạn' : `Máy (${levelName})`);
+    const name = (c) => (color === 'both' ? (c === 'w' ? 'Trắng' : 'Đen') : c === color ? 'Bạn' : levelName);
     const headers = {
       Event: color === 'both' ? 'Hai người cùng máy' : 'Đấu với máy',
       Date: new Date().toLocaleDateString('sv').replaceAll('-', '.'),
       White: name('w'), Black: name('b'), Result: '*',
     };
     if (tc) headers.TimeControl = `${tc.base}+${tc.inc}`;
-    state.game = { headers, startFen: START_FEN, moves: [] };
+    state.game = { headers, startFen, moves: [] };
+    state.evals = [];
+    state.judged = [];
     for (const [uci, time] of list) append(uci, time);
-    state.play = { color, level, tc, clock: clock ?? (tc && { w: tc.base * 1000, b: tc.base * 1000 }), result: null };
+    state.play = { color, level, tc, clock: clock ?? (tc && { w: tc.base * 1000, b: tc.base * 1000 }), result: null, lesson };
     Object.assign(state, {
-      ply: moves().length, branch: [], selected: null, promo: null, hint: false, view: 'review', flipped: color === 'b',
+      ply: moves().length, branch: [], selected: null, promo: null, hint: 0, view: 'review', flipped: color === 'b',
     });
     turnStart = Date.now();
     timer = setInterval(tick, 100);
@@ -201,6 +209,8 @@ export function createPlay({ state, render, think, onTick, onError }) {
     // Người chơi được đi khi tới lượt mình và đang xem thế mới nhất.
     canMove: () => active() && !pending && atEnd() && isHuman(turn()),
     move: commit,
+    // Kết thúc sớm một bài luyện khi đã đạt mục tiêu.
+    conclude: (result) => { if (active()) finish(result); },
     turn,
     // Máy gặp lỗi giữa chừng: thử lại.
     retry: next,
@@ -209,6 +219,8 @@ export function createPlay({ state, render, think, onTick, onError }) {
       if (!n) return;
       cancelThinking();
       moves().length -= n;
+      state.evals.length = Math.min(state.evals.length, moves().length + 1);
+      state.judged.length = Math.min(state.judged.length, moves().length);
       if (state.play.result) {
         state.play.result = null;
         state.game.headers.Result = '*';
@@ -220,7 +232,7 @@ export function createPlay({ state, render, think, onTick, onError }) {
         state.play.clock[mover] = Math.max(1000, state.play.clock[mover] - (Date.now() - turnStart));
       }
       turnStart = Date.now();
-      Object.assign(state, { ply: moves().length, branch: [], selected: null, promo: null, hint: false });
+      Object.assign(state, { ply: moves().length, branch: [], selected: null, promo: null, hint: 0 });
       save();
       render();
       next();

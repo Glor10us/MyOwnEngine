@@ -10,6 +10,14 @@
   <link rel="stylesheet" href="web/style.css">
 </head>
 <body>
+  <nav id="nav" aria-label="Trang">
+    <a class="logo" href="./"><img data-piece="wN" alt=""><b>MyOwn<br>Engine</b></a>
+    <button type="button" data-tab="play"><svg viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 2.500 7.100C15 13 16.500 16 19 18v3H5v-3c2.500-2 4-5 4.500-8.900A4 4 0 0 1 12 2z"/></svg><span>Chơi</span></button>
+    <button type="button" data-tab="puzzle"><svg viewBox="0 0 24 24"><path d="M10 3a2.500 2.500 0 0 1 4 2v1h5v5h-1a2.500 2.500 0 1 0 0 5h1v5h-5v-1a2.500 2.500 0 1 0-5 0v1H4v-5h1a2.500 2.500 0 1 0 0-5H4V6h5V5a2.500 2.500 0 0 1 1-2z"/></svg><span>Câu đố</span></button>
+    <button type="button" data-tab="learn"><svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.900V17h2V9zM5 13.200v4L12 21l7-3.800v-4L12 17z"/></svg><span>Học</span></button>
+    <button type="button" data-tab="user" data-group="review"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.500 7 .9-5.100 4.900 1.300 7L12 18l-6.200 3.300 1.300-7L2 9.400l7-.9z"/></svg><span>Xem lại</span></button>
+    <button type="button" data-tab="profile"><svg viewBox="0 0 24 24"><path d="M12 3a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3 21c0-5 4-7.500 9-7.500s9 2.500 9 7.500z"/></svg><span>Hồ sơ</span></button>
+  </nav>
   <main>
     <div id="player-top" class="player"></div>
     <div class="board-row">
@@ -25,6 +33,7 @@
   </main>
 
   <div id="tools">
+    <button type="button" id="show-tactics" class="ghost" title="Hiện đòn chiến thuật trên bàn (T)"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></button>
     <button type="button" id="gear" class="ghost" title="Cài đặt">
       <svg viewBox="0 0 24 24"><path d="M10 2h4l.5 3 1.8.8 2.5-1.8 2.8 2.8-1.8 2.5.8 1.8 3 .5v4l-3 .5-.8 1.8 1.8 2.5-2.8 2.8-2.5-1.8-1.8.8-.5 3h-4l-.5-3-1.8-.8L5 21.400 2.200 18.600 4 16.100l-.8-1.800L.2 14v-4l3-.5.8-1.8L2.200 5.200 5 2.400l2.500 1.800 2-.8zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>
     </button>
@@ -65,6 +74,7 @@
         <option value="brown">Bàn: Nâu gỗ</option>
       </select>
       <label><input type="checkbox" id="sound"> Âm thanh</label>
+      <label><input type="checkbox" id="coach-on"> Coach giảng khi đấu</label>
       <small class="credits">
         Stockfish: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">mã nguồn</a>
         (<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPLv3</a>).
@@ -76,16 +86,17 @@
     <p id="status" role="status"></p>
 
     <section id="view-import">
-      <nav class="tabs">
-        <button type="button" data-tab="play" class="active">Chơi</button>
+      <nav class="tabs" id="review-tabs">
         <button type="button" data-tab="user">Tài khoản</button>
         <button type="button" data-tab="link">Link ván</button>
         <button type="button" data-tab="pgn">PGN</button>
+        <button type="button" data-tab="fen">Thế cờ</button>
       </nav>
 
       <form id="form-play" data-pane="play">
         <button type="button" id="resume" class="primary" hidden>Chơi tiếp ván dở</button>
-        <label>Đối thủ <select id="opponent"></select></label>
+        <div id="bots" role="radiogroup" aria-label="Đối thủ"></div>
+        <select id="opponent" hidden></select>
         <label>Thời gian
           <select id="time-control">
             <option value="">Không giới hạn</option>
@@ -131,6 +142,27 @@
         <button>Mở ván</button>
       </form>
 
+      <form id="form-fen" data-pane="fen" hidden>
+        <textarea id="fen" rows="3" placeholder="Dán FEN, hoặc để trống để phân tích từ thế bắt đầu"></textarea>
+        <button>Mở bàn phân tích</button>
+      </form>
+
+      <div data-pane="puzzle" class="pane" hidden>
+        <div id="puzzle-head" class="numbers"></div>
+        <p id="puzzle-result" class="notice" hidden></p>
+        <div id="puzzle-modes" class="cards"></div>
+        <h3>Luyện theo chủ đề</h3>
+        <div id="puzzle-themes" class="chips"></div>
+      </div>
+
+      <div data-pane="learn" class="pane" hidden>
+        <div id="learn-tabs" class="chips"></div>
+        <input id="learn-search" type="search" placeholder="Tìm bài: Sicilian, gambit, đối vua…" autocomplete="off">
+        <div id="learn-list" class="cards"></div>
+      </div>
+
+      <div data-pane="profile" class="pane" id="profile" hidden></div>
+
       <ul id="games" hidden></ul>
     </section>
 
@@ -152,6 +184,10 @@
         </div>
       </div>
 
+      <div id="opening-name" hidden></div>
+      <ul id="tactics" hidden></ul>
+      <div id="drill-actions" class="actions" hidden></div>
+
       <button type="button" id="analyze" class="primary">Bắt đầu xem lại</button>
       <progress id="progress" max="1" value="0" hidden></progress>
 
@@ -171,11 +207,14 @@
           <svg viewBox="0 0 24 24"><path d="M13 4l8 8-8 8-2-2 4.500-4.500H3v-3h12.500L11 6z"/></svg>
         </button>
       </div>
+      <button type="button" id="retry" hidden>🎯 Thử tìm nước tốt hơn</button>
+      <button type="button" id="play-here" hidden>♟ Đấu với máy từ thế này</button>
       <button type="button" id="back" hidden>↩ Về ván đấu</button>
 
       <details id="report" hidden>
         <summary id="report-head"></summary>
         <table id="summary"></table>
+        <div id="advice" class="chips"></div>
       </details>
 
       <ol id="moves"></ol>

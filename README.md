@@ -7,12 +7,22 @@ Cute Chess, Arena, Lichess-bot, v.v.
 
 Chạy `npm run web` (hoặc nhấp đúp `web.cmd`), mở http://localhost:3000 rồi chọn tab "Chơi".
 
-- 8 cấp máy, hoặc hai người cùng máy. Cấp 1–3 dùng engine của dự án nhìn nông và cố ý sai số; cấp 4–8 dùng Stockfish
-  (giới hạn Elo ở cấp 4–7), không có Stockfish thì dùng engine của dự án.
+- 9 đối thủ máy, hoặc hai người cùng máy. Bốn bạn đầu dùng engine của dự án nhìn nông và cố ý sai số (Elo ước lượng);
+  năm bạn sau dùng Stockfish (có giới hạn Elo, trừ bạn cuối), không có Stockfish thì dùng engine của dự án.
 - Có đồng hồ, đi lại, gợi ý, đầu hàng, chọn quân phong cấp, âm thanh. Ván dở được lưu trong trình duyệt để chơi tiếp.
 - Hết ván thì bấm "Xem lại ván" để phân tích, hoặc "Chép PGN".
 - Chuột phải: bấm để tô ô, kéo để vẽ mũi tên. Nút bánh răng: đổi bộ quân, màu bàn cờ, âm thanh.
 - Bộ quân mặc định trong `web/pieces/tcns/` là hình tự vẽ; sửa `tools/make-pieces.js` rồi chạy lại để đổi dáng quân.
+
+## Học, câu đố và coach
+
+- **Học:** khai cuộc và biến thể, gambit, bẫy, tàn cuộc (đấu với Stockfish từ thế mẫu), chiến lược, ván mẫu. Mỗi biến có hai chế độ:
+  "Xem" với lời giảng từng nước, và "Luyện tập" tự đi lại, sai thì được sửa ngay.
+- **Câu đố:** có điểm xếp hạng, theo chủ đề, câu mỗi ngày, đua 3 phút, sinh tồn. Câu đố do `tools/mine-puzzles.js` đào từ các ván
+  máy tự chơi; Stockfish xác nhận mỗi câu chỉ có một lời giải. Độ khó là ước lượng.
+- **Nhận diện đòn:** đòn đôi, ghim, xiên, tấn công mở, quân treo, dọa chiếu hết… hiện ngay trên bàn (nút tia chớp hoặc phím T).
+- **Coach:** chấm từng nước ngay trong ván, giải thích vì sao sai, cảnh báo, gợi ý hai mức; sau ván thì cho thử lại nước sai và đề xuất bài nên luyện.
+- Sau khi sửa bài trong `src/openings.js` hoặc `src/lessons.js`, chạy `node tools/check-lessons.js` để Stockfish rà lại.
 
 ## Giao diện phân tích ván Chess.com
 
@@ -55,6 +65,9 @@ Lệnh UCI hỗ trợ: `uci`, `isready`, `ucinewgame`, `position [startpos|fen �
 | `src/pgn.js`, `src/analysis.js` | Đọc PGN/SAN, phân loại nước đi |
 | `src/game.js` | Luật kết thúc ván: chiếu hết, hòa, hết giờ |
 | `web/play.js`, `web/sound.js` | Ván đấu với máy, âm thanh |
+| `src/tactics.js`, `src/coach.js` | Nhận diện đòn chiến thuật, lời giảng của coach |
+| `src/openings.js`, `src/lessons.js`, `src/puzzles.js` | Nội dung học và câu đố |
+| `web/drill.js`, `web/learn.js`, `web/coach-view.js`, `web/store.js` | Chế độ luyện, trang học, khung coach, dữ liệu người dùng |
 | `src/play.js` | Chơi thử trong terminal |
 | `test/engine.test.js` | Perft 5 thế chuẩn, kiểm tra hash, chiếu hết, ăn quân, hòa, UCI |
 | `test/game.test.js` | Luật kết thúc ván, xuất PGN, hàm đánh giá, SEE, cấp máy |
@@ -64,7 +77,7 @@ Lệnh UCI hỗ trợ: `uci`, `isready`, `ucinewgame`, `position [startpos|fen �
 - Perft đã khớp số liệu chuẩn (thế bắt đầu độ sâu 5 = 4.865.609 nút), nên bộ sinh nước đi đúng cả nhập thành, ăn tốt qua đường và phong cấp.
 - Tốc độ khoảng 0,5–1 triệu nút/giây, tìm được độ sâu ~11 trong 2 giây ở thế bắt đầu.
 - Bản 28/12/2026 thắng bản trước đó 65, hòa 8, thua 23 trong 96 ván (60 ms/nước), khoảng +163 Elo (khoảng tin cậy 95%: 95–245).
-- Hướng cải thiện tiếp: sách khai cuộc, tinh chỉnh hệ số đánh giá, đi trước (premove).
+- Hướng cải thiện tiếp: sách khai cuộc, tinh chỉnh hệ số đánh giá, chơi trực tuyến giữa hai máy (cần máy chủ).
 
 ## Đăng web (MyOwnEngine)
 

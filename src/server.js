@@ -13,8 +13,8 @@ const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 // Chỉ những tệp này được gửi cho trình duyệt.
 export const STATIC = new Map([
   ['/', 'web/index.html'],
-  ...['web/style.css', 'web/app.js', 'web/play.js', 'web/sound.js', 'web/analysis-worker.js',
-    'src/board.js', 'src/eval.js', 'src/engine.js', 'src/pgn.js', 'src/analysis.js', 'src/game.js', 'web/manifest.webmanifest',
+  ...['web/style.css', 'web/app.js', 'web/play.js', 'web/drill.js', 'web/store.js', 'web/learn.js', 'web/coach-view.js', 'web/sound.js', 'web/analysis-worker.js',
+    'src/board.js', 'src/eval.js', 'src/engine.js', 'src/pgn.js', 'src/analysis.js', 'src/game.js', 'src/tactics.js', 'src/coach.js', 'src/openings.js', 'src/lessons.js', 'src/puzzles.js', 'web/manifest.webmanifest',
     ...['w', 'b'].flatMap((c) => [...'PNBRQK'].flatMap((p) => [`web/pieces/${c}${p}.svg`, `web/pieces/tcns/${c}${p}.svg`]))].map((f) => [`/${f}`, f]),
 ]);
 
@@ -57,7 +57,7 @@ export function createApp({ stockfishPath = findStockfish() } = {}) {
 
   const server = createServer(async (req, res) => {
     const send = (status, type, body) => {
-      res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' });
+      res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': type === TYPES['.svg'] ? 'max-age=86400' : 'no-store' });
       res.end(body);
     };
     const json = (status, data) => send(status, 'application/json', JSON.stringify(data));

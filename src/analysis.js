@@ -2,6 +2,8 @@
 // Điểm ở đây luôn theo góc nhìn của TRẮNG: { cp } hoặc { mate } (mate = 0: thế đã bị chiếu hết).
 
 export const CLASSES = {
+  brilliant: { label: 'Thiên tài', mark: '!!' },
+  book: { label: 'Theo sách', mark: '≡' },
   forced: { label: 'Bắt buộc', mark: '→' },
   best: { label: 'Tốt nhất', mark: '★' },
   excellent: { label: 'Rất tốt', mark: '✓' },
