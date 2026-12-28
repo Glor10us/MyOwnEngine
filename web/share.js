@@ -3,7 +3,7 @@ import { Position } from '../src/board.js';
 import { toPgn } from '../src/pgn.js';
 import { HOSTED } from './engines.js';
 import { squareOf } from './board-view.js';
-import { LETTERS, button, copyText, el, openDialog, pieceSrc, toast } from './ui.js';
+import { LETTERS, button, copyText, el, miniBoard, openDialog, pieceSrc, toast } from './ui.js';
 
 // Bản chạy trên máy cá nhân thì link phải trỏ tới bản đăng web, người nhận mới mở được.
 const SITE = HOSTED ? location.origin + location.pathname : 'https://my-own-engine-jp6e.vercel.app/';
@@ -29,10 +29,12 @@ export function download(name, blob) {
 }
 
 async function pieceImage(name) {
-  let text = await (await fetch(pieceSrc(name))).text();
-  if (!/<svg[^>]*\swidth=/.test(text)) text = text.replace('<svg', '<svg width="200" height="200"'); // Firefox cần kích thước rõ ràng
-  const img = new Image();
-  img.src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  const img = new Image(), src = pieceSrc(name);
+  if (src.endsWith('.svg')) {
+    let text = await (await fetch(src)).text();
+    if (!/<svg[^>]*\swidth=/.test(text)) text = text.replace('<svg', '<svg width="200" height="200"'); // Firefox cần kích thước rõ ràng
+    img.src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  } else img.src = src;
   await img.decode();
   return img;
 }
@@ -49,7 +51,7 @@ async function boardImage({ fen, flipped, lastMove }) {
       paint(color(light ? '--light' : '--dark'));
       if (marked.includes(at)) paint(color('--last'));
       ctx.fillStyle = color(light ? '--dark' : '--light');
-      ctx.font = `700 ${cell / 6}px system-ui, sans-serif`;
+      ctx.font = `800 ${cell / 6}px Nunito, system-ui, sans-serif`;
       if (x === 0) ctx.fillText(r + 1, x * cell + 5, y * cell + cell / 6 + 2);
       if (y === 7) ctx.fillText('abcdefgh'[f], (x + 1) * cell - cell / 7, (y + 1) * cell - 7);
       if (p) {
@@ -71,10 +73,12 @@ export function shareDialog({ game, fen, lastMove, flipped }) {
   const link = (async () => siteLink(hasMoves ? `#g=${await packText(pgn)}` : `#fen=${encodeURIComponent(fen)}`))();
   link.catch(() => {});
   return openDialog(hasMoves ? 'Chia sẻ ván' : 'Chia sẻ thế cờ', () => el('div', { className: 'stack' },
-    button('🔗 Chép link', guard(async () => copyText(await link, 'Đã chép link. Ai mở cũng xem và phân tích được.')), 'primary big'),
-    navigator.share && button('📤 Gửi qua ứng dụng khác…', guard(async () => { const url = await link; await navigator.share({ title: 'Ván cờ', url }).catch(() => {}); })),
-    hasMoves && el('div', { className: 'actions' }, button('Chép PGN', () => copyText(pgn, 'Đã chép PGN.')), button('Tải PGN', () => download(fileName(game, '.pgn'), new Blob([pgn], { type: 'application/x-chess-pgn' })))),
-    el('div', { className: 'actions' }, button('Chép FEN', () => copyText(fen, 'Đã chép FEN của thế đang xem.')),
-      button('Tải ảnh thế cờ', guard(async () => download(fileName(game ?? { headers: {} }, '.png'), await boardImage({ fen, flipped, lastMove }))))),
-    el('small', { className: 'muted', textContent: 'Link chứa sẵn cả ván, không lưu trên máy chủ nào.' })), 'narrow');
+    miniBoard(fen, flipped),
+    button('Chép link', guard(async () => copyText(await link, 'Đã chép link. Ai mở cũng xem và phân tích được.')), 'primary big', 'link'),
+    navigator.share && button('Gửi qua ứng dụng khác…', guard(async () => { const url = await link; await navigator.share({ title: 'Ván cờ', url }).catch(() => {}); }), '', 'send'),
+    el('div', { className: 'choices' },
+      hasMoves && button('Chép PGN', () => copyText(pgn, 'Đã chép PGN.'), '', 'copy'), hasMoves && button('Tải PGN', () => download(fileName(game, '.pgn'), new Blob([pgn], { type: 'application/x-chess-pgn' })), '', 'download'),
+      button('Chép FEN', () => copyText(fen, 'Đã chép FEN của thế đang xem.'), '', 'copy'),
+      button('Tải ảnh', guard(async () => download(fileName(game ?? { headers: {} }, '.png'), await boardImage({ fen, flipped, lastMove }))), '', 'download')),
+    el('p', { className: 'muted', textContent: 'Link chứa sẵn cả ván, không lưu trên máy chủ nào.' })), 'narrow share');
 }

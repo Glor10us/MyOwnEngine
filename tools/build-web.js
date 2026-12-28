@@ -22,8 +22,8 @@ const html = readFileSync(join(ROOT, 'web/index.html'), 'utf8').replace('<html l
 if (!html.includes('data-hosted') || !html.includes('modulepreload')) throw new Error('Không gắn được data-hosted vào index.html');
 writeFileSync(join(DIST, 'index.html'), html);
 
-// Tệp chạy nền để mở được khi mất mạng; Stockfish nặng nên chỉ lưu khi đã dùng tới.
-const offline = ['/', ...files.filter((f) => !/index\.html|vendor|share\.png/.test(f)).map((f) => `/${f}`)];
+// Tệp chạy nền để mở được khi mất mạng. Stockfish nặng và bộ quân gỗ ít người chọn nên chỉ lưu khi đã dùng tới.
+const offline = ['/', ...files.filter((f) => !/index\.html|vendor|share\.jpg|pieces\/go|\.txt$/.test(f)).map((f) => `/${f}`)];
 const worker = readFileSync(join(ROOT, 'web/sw.js'), 'utf8').replace('[/* FILES */]', JSON.stringify(offline));
 if (!worker.includes('/web/app.js')) throw new Error('Không điền được danh sách tệp vào sw.js');
 writeFileSync(join(DIST, 'sw.js'), worker);

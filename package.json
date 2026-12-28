@@ -1,7 +1,7 @@
 {
-  "name": "tcns-chess-engine",
+  "name": "my-own-engine",
   "version": "1.0.0",
-  "description": "Engine cờ vua UCI viết bằng JavaScript thuần (Node.js), không phụ thuộc thư viện",
+  "description": "Trang web chơi cờ, câu đố, học và phân tích ván, kèm engine cờ vua UCI viết bằng JavaScript thuần, không phụ thuộc thư viện",
   "type": "module",
   "private": true,
   "engines": { "node": ">=18" },

@@ -21,6 +21,14 @@ export function touchStreak() {
   write('streak', streak);
 }
 export const streakDays = () => (streak.last >= today() - 1 ? streak.days : 0);
+// Bảy ngày, bắt đầu từ ngày đầu của chuỗi đang giữ (chuỗi dài hơn thì ô cuối là hôm nay), để số ô sáng khớp với số ngày.
+export function week() {
+  const now = today(), alive = streakDays() > 0, first = alive ? streak.last - streak.days + 1 : now, start = Math.max(first, now - 6);
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = start + i;
+    return { name: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][(day + 3) % 7], today: day === now, active: alive && day <= streak.last }; // ngày 0 (1/1/1970) là thứ Năm
+  });
+}
 
 // ---------- Bài học ----------
 const lessons = read('lessons', {});

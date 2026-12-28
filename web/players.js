@@ -3,7 +3,8 @@ import { formatScore, winPercent } from '../src/analysis.js';
 import { Position } from '../src/board.js';
 import { outcomeOf } from '../src/game.js';
 import { moverAt, startFen } from './state.js';
-import { $, el, faceBox, pieceImg, pieceSrc } from './ui.js';
+import { faceBox } from './art.js';
+import { $, el, pieceImg } from './ui.js';
 import { clockText } from './play.js';
 import { prefs } from './prefs.js';
 
@@ -24,12 +25,12 @@ function countPieces(pos) {
 }
 
 export function createPlayers({ state, play }) {
-  let chat = null; // { color, text, until }
+  const chats = {}; // lời đang nói của mỗi bên: { text, until }
 
   // Mặt của một bên; ván tải về không có mặt thì dùng quân tốt cùng màu.
   function faceOf(color, className = '') {
     const face = state.faces[color];
-    return face ? faceBox(face, className) : el('img', { className: `face-box ${className}`, src: pieceSrc(`${color}P`), alt: '' });
+    return face ? faceBox(face, className) : el('div', { className: `face-box plain ${color} ${className}`, ariaHidden: 'true' }, pieceImg(color, 1));
   }
 
   function clockOf(color) {
@@ -53,13 +54,13 @@ export function createPlayers({ state, play }) {
   function bar(color, now, end, h) {
     const clock = clockOf(color), elo = color === 'w' ? h.WhiteElo : h.BlackElo;
     const points = end && (color === 'w' ? end.white : end.black);
-    const running = play.running() && play.turn() === color;
+    const turn = play.active() && play.turn() === color, running = turn && play.running(), talking = Date.now() < chats[color]?.until;
     return [
-      faceOf(color),
-      el('div', { className: 'who' },
-        el('div', { className: 'name' }, (color === 'w' ? h.White : h.Black) || (color === 'w' ? 'Trắng' : 'Đen'), elo && el('span', { textContent: ` (${elo})` })),
+      faceOf(color, turn ? 'turn' : ''),
+      el('div', { className: `who ${talking ? 'behind' : ''}` },
+        el('div', { className: 'name' }, el('b', { textContent: (color === 'w' ? h.White : h.Black) || (color === 'w' ? 'Trắng' : 'Đen') }), elo && el('span', { textContent: elo })),
         captured(color, now)),
-      chat?.color === color && Date.now() < chat.until && el('div', { className: 'chat', textContent: chat.text }),
+      talking && el('div', { className: 'chat', textContent: chats[color].text }),
       points && el('b', { className: `points ${points === '1' ? 'won' : points === '0' ? 'lost' : ''}`, textContent: points }),
       clock && el('div', { className: `clock ${running ? 'running' : ''} ${running && play.remaining(color) < LOW_MS ? 'low' : ''}`, textContent: clock, id: `clock-${color}` }),
     ].filter(Boolean);
@@ -82,12 +83,12 @@ export function createPlayers({ state, play }) {
         node.classList.toggle('low', play.turn() === color && play.remaining(color) < LOW_MS);
       }
     },
-    hush() { chat = null; },
+    hush() { delete chats.w; delete chats.b; },
     // Lời nói cạnh tên của bên `color`.
     say(color, text, render) {
       if (!prefs.chat || !text) return;
-      const mine = chat = { color, text, until: Date.now() + CHAT_MS };
-      setTimeout(() => { if (chat === mine) { chat = null; render(); } }, CHAT_MS);
+      const mine = chats[color] = { text, until: Date.now() + CHAT_MS };
+      setTimeout(() => { if (chats[color] === mine) { delete chats[color]; render(); } }, CHAT_MS);
     },
     // score: null thì ẩn thanh.
     drawEval(score) {

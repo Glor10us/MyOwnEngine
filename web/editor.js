@@ -58,17 +58,16 @@ export function createEditor({ state, view, render, analyze, playFrom }) {
     input.onchange = () => { try { load(cleanFen(input.value)); } catch (e) { $('editor-error').textContent = e.message; return; } render(); };
     const turn = (value, text) => button(text, change(() => { side = value; }), side === value ? 'active' : '');
     box.replaceChildren(
-      el('p', { className: 'muted', textContent: brush === null ? 'Kéo quân vào bàn, hoặc bấm chọn một quân rồi bấm vào các ô. Kéo quân ra ngoài bàn để bỏ.' : brush ? 'Bấm vào các ô để đặt quân này. Bấm lại vào quân để thôi.' : 'Bấm vào quân trên bàn để xóa.' }),
+      el('p', { className: 'muted', textContent: brush === null ? 'Kéo quân vào bàn, hoặc chọn quân rồi bấm vào ô.' : brush ? 'Bấm vào các ô để đặt quân này. Bấm lại vào quân để thôi.' : 'Bấm vào quân trên bàn để xóa.' }),
       el('div', { className: 'palette' }, ...palette(0), ...palette(1)),
-      el('div', { className: 'segments' }, button('✋ Di chuyển', change(() => { brush = null; }), brush === null ? 'active' : ''), button('🗑 Xóa quân', change(() => { brush = 0; }), brush === 0 ? 'active' : '')),
-      el('div', { className: 'actions' }, button('Thế ban đầu', change(() => load(START_FEN))), button('Xóa hết', change(() => load(EMPTY)))),
-      el('h3', { textContent: 'Lượt đi' }), el('div', { className: 'segments' }, turn('w', 'Trắng'), turn('b', 'Đen')),
+      el('div', { className: 'segments' }, button('Di chuyển', change(() => { brush = null; }), brush === null ? 'active' : '', 'hand'), button('Xóa quân', change(() => { brush = 0; }), brush === 0 ? 'active' : '', 'trash')),
+      el('div', { className: 'actions' }, button('Thế ban đầu', change(() => load(START_FEN)), '', 'undo'), button('Xóa hết', change(() => load(EMPTY)), '', 'close')),
+      el('div', { className: 'row' }, el('h3', { textContent: 'Lượt đi' }), el('div', { className: 'segments' }, turn('w', 'Trắng'), turn('b', 'Đen'))),
       el('h3', { textContent: 'Còn quyền nhập thành' }),
       el('div', { className: 'checks' }, ...RIGHTS.map(([c, text]) => el('label', {},
         el('input', { type: 'checkbox', checked: rights.includes(c), onchange: change(() => { rights = rights.includes(c) ? rights.replace(c, '') : [...'KQkq'].filter((x) => rights.includes(x) || x === c).join(''); }) }), text))),
-      el('h3', { textContent: 'FEN' }), el('div', { className: 'row' }, input, button('Chép', () => copyText(fen(), 'Đã chép FEN.'))),
-      el('p', { id: 'editor-error', className: 'error', textContent: error }),
-      el('div', { className: 'actions' }, Object.assign(button('Đấu với máy', () => playFrom(check().fen)), { disabled: !!error }), Object.assign(button('Phân tích', () => analyze(check().fen), 'primary'), { disabled: !!error })));
+      el('div', { className: 'row' }, el('h3', { textContent: 'FEN' }), input, button('Chép', () => copyText(fen(), 'Đã chép FEN.'), '', 'copy')),
+      el('div', { className: 'start-bar' }, el('p', { id: 'editor-error', className: 'error', textContent: error }), el('div', { className: 'actions' }, Object.assign(button('Đấu với máy', () => playFrom(check().fen), '', 'sword'), { disabled: !!error }), Object.assign(button('Phân tích', () => analyze(check().fen), 'primary', 'search'), { disabled: !!error }))));
   }
 
   load(START_FEN);

@@ -2,11 +2,13 @@
 import { cleanFen } from '../src/fen.js';
 import { outcomeOf } from '../src/game.js';
 import { parsePgn } from '../src/pgn.js';
+import { GAMES } from '../src/openings.js';
+import { art, owl } from './art.js';
 import { gameId, reviewedAccuracy } from './store.js';
-import { $, button, el, gameRow, toast } from './ui.js';
+import { $, button, dayText, el, emptyState, gameRow, glyph, miniBoard, toast } from './ui.js';
 
 const LICHESS = 'https://lichess.org', PAGE = 50;
-const SPEEDS = { bullet: ['⚡', 'Bullet'], ultraBullet: ['⚡', 'Bullet'], blitz: ['🔥', 'Blitz'], rapid: ['⏱', 'Rapid'], classical: ['🐢', 'Chậm'], daily: ['☀', 'Theo ngày'], correspondence: ['☀', 'Theo ngày'] };
+const SPEEDS = { bullet: ['bolt', 'Bullet'], ultraBullet: ['bolt', 'Bullet'], blitz: ['flame', 'Blitz'], rapid: ['timer', 'Rapid'], classical: ['hourglass', 'Chậm'], daily: ['sun', 'Theo ngày'], correspondence: ['sun', 'Theo ngày'] };
 const SITES = { chesscom: 'Chess.com', lichess: 'Lichess' };
 
 // Tên tài khoản đã dùng, để biết bạn cầm bên nào.
@@ -159,13 +161,12 @@ export function createImport({ openGame, openPosition, openEditor }) {
   const resultOf = (g) => (!g.winner ? 'draw' : !g.me ? '' : g.winner === g.me ? 'win' : 'loss');
 
   function row(g) {
-    const scores = reviewedAccuracy(g.id), accuracy = scores && (g.me ? scores[g.me] : (scores.w + scores.b) / 2), when = g.date instanceof Date ? g.date.toLocaleDateString('vi-VN') : g.date.replaceAll('.', '/');
+    const scores = reviewedAccuracy(g.id), accuracy = scores && (g.me ? scores[g.me] : (scores.w + scores.b) / 2), when = g.date instanceof Date ? dayText(g.date) : g.date.replaceAll('.', '/');
     const foe = g.me === 'w' ? g.black : g.white, name = (p) => `${p.name}${p.rating ? ` (${p.rating})` : ''}`;
     return gameRow({
-      result: resultOf(g), mark: g.winner === 'w' ? '1' : '0', open: () => attempt(() => open(g.pgn)),
-      title: g.me ? `${g.me === 'w' ? '⚪' : '⚫'} gặp ${name(foe)}` : `${name(g.white)} – ${name(g.black)}`,
-      note: [g.speed && (SPEEDS[g.speed]?.join(' ') ?? g.speed), when].filter(Boolean).join(' · '),
-      right: accuracy ? `${accuracy.toFixed(0)}%` : 'Phân tích →',
+      result: resultOf(g), mark: g.winner === 'w' ? '1–0' : '0–1', open: () => attempt(() => open(g.pgn)),
+      title: g.me ? `gặp ${name(foe)}` : `${name(g.white)} – ${name(g.black)}`, color: g.me,
+      note: [SPEEDS[g.speed] ?? g.speed, when], right: accuracy ? `${accuracy.toFixed(0)}%` : '',
     });
   }
 
@@ -177,30 +178,38 @@ export function createImport({ openGame, openPosition, openEditor }) {
       games.length > 0 && el('div', { className: 'chips' }, ...(speeds.length > 1 ? speeds.map((s) => chip('speed', s, s)) : []), ...(user ? [['win', 'Thắng'], ['loss', 'Thua'], ['draw', 'Hòa']].map(([r, t]) => chip('result', r, t)) : [])),
       el('div', { className: 'rows' }, ...shown.map(row)),
       games.length > 0 && !shown.length && el('p', { className: 'muted', textContent: 'Không có ván nào khớp bộ lọc.' }),
-      loading && el('p', { className: 'muted', textContent: 'Đang tải ván…' }),
-      older && !loading && button('Tải thêm ván cũ hơn', () => older(), 'wide'),
+      loading && el('div', { className: 'loading' }, el('i'), 'Đang tải ván…'),
+      older && !loading && button('Tải thêm ván cũ hơn', () => older(), 'wide', 'down'),
+      !games.length && !loading && emptyState(owl('calm'), 'Ván của bạn sẽ hiện ở đây', 'Nhập tên tài khoản rồi bấm Tải ván. Không cần mật khẩu.'),
     ].filter(Boolean);
   }
   // Chỉ vẽ lại danh sách, để không làm mất chữ đang gõ ở các ô bên cạnh.
   const drawList = () => $('import-list')?.replaceChildren(...list());
 
+  // Ván nổi tiếng để ai chưa có ván cũng xem thử được.
+  function sample(g) {
+    const [name, moves] = g.lines[0], [White, Black] = name.includes(' – ') ? name.split(' – ') : g.name.replace(/ \(.*/, '').split(' – ');
+    const pgn = `[Event "${g.name}"]\n[White "${White}"]\n[Black "${Black}"]\n[Result "1-0"]\n\n${moves} 1-0`, title = g.name.replace(/ \((.*)\)/, '');
+    return el('button', { type: 'button', className: 'tile sample', onclick: () => attempt(() => open(pgn)) }, miniBoard(parsePgn(pgn).moves.at(-1).fen), el('b', { textContent: title }), el('small', { textContent: g.name.match(/\((.*)\)/)?.[1] ?? '' }));
+  }
+
   function draw() {
     const typed = $('import-text')?.value ?? '', { site } = accounts;
-    const text = el('textarea', { id: 'import-text', rows: 3, value: typed, placeholder: 'Dán PGN, link ván Chess.com / Lichess, hoặc FEN', spellcheck: false });
+    const text = el('textarea', { id: 'import-text', rows: 4, value: typed, placeholder: 'Dán PGN, link ván Chess.com / Lichess, hoặc FEN', spellcheck: false });
     const file = el('input', { type: 'file', accept: '.pgn,.txt', hidden: true, onchange: () => { if (file.files[0]) openFile(file.files[0]); } });
-    const name = el('input', { value: accounts[site], placeholder: `Tên tài khoản ${SITES[site]}`, autocomplete: 'off', spellcheck: false, required: true, ariaLabel: `Tên tài khoản ${SITES[site]}` });
-    const form = el('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); loadUser(name.value); } }, name, el('button', { className: 'primary', textContent: 'Tải ván' }));
+    const name = el('input', { value: accounts[site], placeholder: 'Tên tài khoản', autocomplete: 'off', spellcheck: false, required: true, ariaLabel: `Tên tài khoản ${SITES[site]}` });
+    const form = el('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); loadUser(name.value); } }, el('label', { className: 'search' }, glyph('user'), name), el('button', { className: 'primary', textContent: 'Tải ván' }));
+    const source = (picture, tint, title, note, onclick) => el('button', { type: 'button', className: `tile source ${tint}`, onclick }, art(picture), el('span', {}, el('b', { textContent: title }), el('small', { textContent: note })));
     root.replaceChildren(
-      el('h1', { textContent: 'Phân tích ván cờ' }),
+      el('div', { className: 'page-head' }, el('h1', { textContent: 'Phân tích ván cờ' }), el('p', { textContent: 'Máy chấm từng nước, chỉ ra chỗ hay, chỗ sai và nước nên đi.' })),
       el('div', { className: 'columns' },
-        el('div', { className: 'box' }, el('h2', { textContent: 'Từ tài khoản của bạn' }),
+        el('div', { className: 'box' }, el('div', { className: 'box-head' }, art('globe'), el('h2', { textContent: 'Từ tài khoản của bạn' })),
           el('div', { className: 'segments' }, ...Object.entries(SITES).map(([id, label]) => button(label, () => { accounts.site = id; ticket++; games = []; older = null; loading = false; draw(); if (accounts[id]) loadUser(accounts[id]); }, id === site ? 'active' : ''))),
           form, el('div', { id: 'import-list', className: 'stack' }, ...list())),
-        el('div', { className: 'box' }, el('h2', { textContent: 'Từ PGN, link hoặc thế cờ' }), text, file,
-          el('div', { className: 'actions' }, button('📂 Chọn tệp PGN', () => file.click()), button('Mở ván', () => attempt(() => openText(text.value)), 'primary')),
-          el('h3', { textContent: 'Bàn phân tích' }),
-          el('div', { className: 'actions' }, button('♟ Bàn trống', () => openPosition()), button('🛠 Xếp thế cờ', openEditor)),
-          el('small', { className: 'muted', textContent: 'Bạn cũng có thể kéo thả tệp .pgn vào bất kỳ đâu trên trang.' }))));
+        el('div', { className: 'stack' },
+          el('div', { className: 'box' }, el('h2', { textContent: 'Dán ván hoặc thế cờ' }), text, file, button('Mở ván', () => attempt(() => openText(text.value)), 'primary wide', 'search'),
+            el('div', { className: 'sources' }, source('folder', 'tint-orange', 'Chọn tệp PGN', matchMedia('(pointer: coarse)').matches ? 'có sẵn trong máy' : 'hoặc kéo thả vào trang', () => file.click()), source('board', 'tint-green', 'Bàn trống', 'đi thử tự do', () => openPosition()), source('editor', 'tint-blue', 'Xếp thế cờ', 'đặt quân tùy ý', openEditor))),
+          el('div', { className: 'box' }, el('h2', { textContent: 'Chưa có ván? Xem thử ván nổi tiếng' }), el('div', { className: 'samples' }, ...GAMES.map(sample))))));
   }
 
   window.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });

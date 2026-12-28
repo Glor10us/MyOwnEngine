@@ -55,7 +55,7 @@ function playView({ state, play, fen, coachOn, current }) {
   if (state.ply < n) {
     const k = state.ply - 1, kind = coachOn ? judged[k]?.kind : null;
     return { kind, title: k < 0 ? 'Thế ban đầu' : kind ? verdict(game.moves[k].san, kind) : game.moves[k].san, chip: 'Nước cũ',
-      lines: [...(kind ? explain(state, k) : []), 'Bấm ⏭ để về thế hiện tại.'] };
+      lines: [...(kind ? explain(state, k) : []), ['last', 'Bấm nút tua tới cuối để về thế hiện tại.']] };
   }
   if (!coachOn) return { title: mine ? 'Đến lượt bạn' : 'Đang chờ đối thủ đi…', chip, lines: [] };
 
@@ -71,11 +71,11 @@ function playView({ state, play, fen, coachOn, current }) {
   }
   if (mine) {
     const side = turn === 'w' ? 0 : 1;
-    if (!both && ['mistake', 'miss', 'blunder'].includes(judged[n - 1]?.kind)) lines.push('⚡ Đối thủ vừa đi sai! Hãy tìm cách trừng phạt.');
+    if (!both && ['mistake', 'miss', 'blunder'].includes(judged[n - 1]?.kind)) lines.push(['bolt', 'Đối thủ vừa đi sai! Hãy tìm cách trừng phạt.']);
     const threat = tacticsIn(fen).find((t) => t.by !== side && t.weight >= 200 && t.type !== 'pin');
     const chance = opportunity(fen, current);
-    if (threat) lines.push(`⚠ Cẩn thận: ${threat.text}.`);
-    if (chance) lines.push(`✨ Bạn đang có đòn: ${THEMES[chance.type].toLowerCase()}. Thử tìm, hoặc bấm bóng đèn.`);
+    if (threat) lines.push(['warning', `Cẩn thận: ${threat.text}.`]);
+    if (chance) lines.push(['sparkle', `Bạn đang có đòn: ${THEMES[chance.type].toLowerCase()}. Thử tìm, hoặc bấm bóng đèn.`]);
     if (!threat && !chance && !lesson) lines.push(`Kế hoạch: ${planFor(fen, side)[0]}`);
   }
   return { kind, title, chip, lines };
@@ -102,8 +102,8 @@ function drillView({ state, drill, fen }) {
     return { kind: 'mistake', title: `${d.wrong} chưa đúng`, chip: d.scoreText ?? '', lines: [tip] };
   }
   if (!drill.canMove()) return { title: played || d.title, chip: d.scoreText ?? '', lines: [move?.note ?? ''] };
-  if (d.kind === 'puzzle') return { title: d.prompt ?? `${side} đi, tìm nước tốt nhất`, chip: d.scoreText ?? '', lines: [d.found ? 'Đúng rồi, tiếp tục!' : d.idea ?? ''] };
-  return { title: k >= 0 ? `Đối phương đi ${played}` : `Bạn cầm ${side}`, chip: `${state.ply}/${d.full.length}`, lines: [move?.note ?? '', 'Nước tiếp theo của bạn là gì?'] };
+  if (d.kind === 'puzzle') return { mood: d.found ? 'happy' : 'think', side: d.side, title: d.prompt ?? `${side} đi, tìm nước tốt nhất`, chip: d.scoreText ?? '', lines: [d.found ? 'Đúng rồi, tiếp tục!' : d.idea ?? ''] };
+  return { side: d.side, title: k >= 0 ? `Đối phương đi ${played}` : `Bạn cầm ${side}`, chip: `${state.ply}/${d.full.length}`, lines: [move?.note ?? '', 'Nước tiếp theo của bạn là gì?'] };
 }
 
 function reviewView({ state, fen, current, judged, pos }) {
@@ -117,6 +117,9 @@ function reviewView({ state, fen, current, judged, pos }) {
   }
   const lines = [];
   let title;
+  if (state.play && state.ply === state.game.moves.length && !state.branch.length) {
+    return { mood: 'happy', title: state.play.lesson ? 'Bài luyện đã xong' : 'Ván đấu đã xong', chip: '', lines: [state.play.lesson ? 'Bấm “Xem lại” để hiểu từng nước vừa đi.' : 'Bấm “Xem lại ván” để biết nước nào hay, nước nào sai và nên đi thế nào.'] };
+  }
   if (state.branch.length) title = 'Đang đi thử';
   else if (state.lesson) { title = state.lesson.name; lines.push(...state.lesson.text); }
   else if (!state.game?.moves.length) title = 'Bàn phân tích: đi thử tự do';
@@ -132,7 +135,9 @@ function reviewView({ state, fen, current, judged, pos }) {
   return { title, chip, lines };
 }
 
-// Trả về { kind, title, chip, lines } để app.js vẽ ra.
+// Trả về { kind, title, chip, lines, mood, side } để panel.js vẽ ra. Mỗi dòng là một câu, hoặc [biểu tượng, câu].
+// side: bên cần nhắc tới, hiện thành hình vua cạnh tiêu đề.
+// mood: nét mặt của cú khi không đi theo loại nước, xem art.js.
 export function coachView(ctx) {
   if (ctx.state.drill && !ctx.state.branch.length) return drillView(ctx);
   if (ctx.state.play && !ctx.state.play.result) return playView(ctx);

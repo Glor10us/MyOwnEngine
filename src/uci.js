@@ -40,7 +40,7 @@ function handle(line) {
   const tokens = line.trim().split(/\s+/);
   const cmd = tokens[0];
   if (cmd === 'uci') {
-    out('id name TCNS-Chess 1.0');
+    out('id name MyOwnEngine 1.0');
     out('id author Claude Code');
     out('option name Hash type spin default 16 min 1 max 1024');
     out('uciok');

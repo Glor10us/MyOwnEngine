@@ -10,12 +10,14 @@ import { findStockfish, StockfishPool, POOL_SIZE } from './stockfish.js';
 import { availableParallelism } from 'node:os';
 
 const ROOT = new URL('..', import.meta.url);
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const LASTING = /^(image|font)\//; // hình và phông chữ ít đổi, cho trình duyệt giữ lại một ngày
 // Chỉ những tệp này được gửi cho trình duyệt.
 const inside = (dir, type) => readdirSync(new URL(dir, ROOT)).filter((f) => type.test(f)).map((f) => dir + f);
 export const STATIC = new Map([
   ['/', 'web/index.html'],
-  ...[...inside('web/', /\.(js|css|webmanifest)$/), ...inside('web/icons/', /\.(svg|png)$/), ...inside('web/pieces/', /\.svg$/), ...inside('web/pieces/tcns/', /\.svg$/),
+  ...[...inside('web/', /\.(js|css|webmanifest)$/), ...inside('web/icons/', /\.(png|jpg)$/), ...inside('web/art/', /\.webp$/), ...inside('web/fonts/', /\.(woff2|txt)$/),
+    ...inside('web/pieces/', /\.svg$/), ...inside('web/pieces/nga/', /\.webp$/), ...inside('web/pieces/go/', /\.webp$/),
     ...['board', 'eval', 'engine', 'pgn', 'fen', 'analysis', 'game', 'tactics', 'coach', 'review', 'openings', 'opening-book', 'opening-names', 'lessons', 'puzzles'].map((f) => `src/${f}.js`)].map((f) => [`/${f}`, f]),
 ]);
 
@@ -58,7 +60,7 @@ export function createApp({ stockfishPath = findStockfish() } = {}) {
 
   const server = createServer(async (req, res) => {
     const send = (status, type, body) => {
-      res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': type === TYPES['.svg'] ? 'max-age=86400' : 'no-store' });
+      res.writeHead(status, { 'Content-Type': LASTING.test(type) && type !== TYPES['.svg'] ? type : `${type}; charset=utf-8`, 'Cache-Control': LASTING.test(type) ? 'max-age=86400' : 'no-store' });
       res.end(body);
     };
     const json = (status, data) => send(status, 'application/json', JSON.stringify(data));

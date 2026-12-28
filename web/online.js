@@ -1,6 +1,7 @@
 // Chơi với bạn qua link mời. Chủ phòng quyết định thể thức; mỗi bên gửi toàn bộ trạng thái của mình,
 // bên kia so với ván đang có rồi đi bù phần thiếu.
-import { $, button, copyText, el, faceBox, toast } from './ui.js';
+import { art, faceBox, faceId, owl } from './art.js';
+import { $, button, copyText, el, glyph, toast } from './ui.js';
 import { newSecret, openRelay } from './relay.js';
 import { prefs, setPref } from './prefs.js';
 import { siteLink } from './share.js';
@@ -9,7 +10,7 @@ const BEAT_MS = 8000;           // nhịp báo "tôi còn đây"
 const AWAY_MS = 25000;          // im lặng lâu hơn thì coi như mất kết nối
 const CLAIM_MS = 60000;         // vắng lâu hơn thì được xử thắng
 const KEEP_MS = 2 * 3600 * 1000; // nhớ phòng để vào lại
-const EMOTES = ['👋 Chào bạn!', '👍 Nước hay!', '😅 Ối!', '🤔 Khó quá', '🍀 Chúc may mắn', '🤝 Cảm ơn ván đấu'];
+const EMOTES = ['Chào bạn!', 'Nước hay!', 'Ối!', 'Khó quá', 'Chúc may mắn', 'Cảm ơn ván đấu'];
 const ROUTE = '#/moi/';
 
 const NOBODY = 'Đối thủ'; // bên kia chưa đặt tên
@@ -35,7 +36,7 @@ function holdRoom(name) {
 // Ô đặt tên để bên kia biết là ai.
 export const nameField = () => el('input', { value: hasName() ? prefs.name : '', placeholder: 'Tên của bạn (bạn bè sẽ thấy)', maxLength: 20, autocomplete: 'nickname', ariaLabel: 'Tên của bạn', onchange: (e) => setPref('name', e.target.value.trim() || 'Bạn') });
 
-// startGame(options): mở ván mới. say(text): lời nói của đối thủ cạnh tên họ.
+// startGame(options): mở ván mới. say(text, mine): hiện lời nói của đối thủ, hoặc của mình, cạnh tên.
 export function createOnline({ state, play, startGame, render, say }) {
   let s = null; // phòng đang mở
   let lobbyView = null;
@@ -92,7 +93,7 @@ export function createOnline({ state, play, startGame, render, say }) {
     }
     s.peerSeq = m.seq;
     const back = s.peer?.away;
-    s.peer = { id: m.id, name: clip(m.name, 20) || NOBODY, face: clip(m.face, 8) || '🙂', seen: Date.now(), gone: !!m.bye };
+    s.peer = { id: m.id, name: clip(m.name, 20) || NOBODY, face: faceId(clip(m.face, 8) || 'bear'), seen: Date.now(), gone: !!m.bye };
     if (back) toast(`${s.peer.name} đã kết nối lại.`);
     if (m.bye && !s.saidBye) { s.saidBye = true; toast(`${s.peer.name} đã rời phòng.`); }
 
@@ -195,26 +196,29 @@ export function createOnline({ state, play, startGame, render, say }) {
 
   // ---------- Vẽ ----------
 
+  const dots = () => el('div', { className: 'dots', ariaHidden: 'true' }, el('i'), el('i'), el('i'));
+  const terms = () => el('div', { className: 'pills' }, el('small', { className: 'pill' }, glyph(s.room.tc ? 'timer' : 'infinity'), tcText(s.room.tc)), el('small', { className: 'pill' }, el('u', { className: `dot ${myColor()}` }), `Bạn cầm ${myColor() === 'w' ? 'Trắng' : 'Đen'}`));
+
   function waitingBox() {
-    const box = [el('b', { textContent: s.relays ? 'Đang chờ bạn vào phòng…' : 'Đang mở phòng…' }), el('small', { textContent: `${tcText(s.room.tc)} · bạn cầm ${myColor() === 'w' ? 'Trắng' : 'Đen'}` })];
     const input = el('input', { value: link(), readOnly: true, ariaLabel: 'Link mời' });
     input.onfocus = () => input.select();
-    box.push(input, el('div', { className: 'actions' },
-      button('Chép link', () => copyText(link(), 'Đã chép link, gửi cho bạn của bạn nhé.'), 'primary'),
-      ...(navigator.share ? [button('Chia sẻ…', () => navigator.share({ title: 'Đấu cờ với mình nhé!', url: link() }).catch(() => {}))] : []),
-      button('Hủy', close)));
-    box.push(el('small', { textContent: 'Gửi link này qua Zalo, Messenger… Người mở link sẽ vào chơi ngay. Giữ trang này mở.' }));
-    return box;
+    return [
+      el('div', { className: 'waiting-faces' }, faceBox(prefs.face, 'large'), dots(), el('div', { className: 'face-box large empty' }, glyph('user'))),
+      el('h2', { textContent: s.relays ? 'Đang chờ bạn vào phòng…' : 'Đang mở phòng…' }), terms(),
+      el('div', { className: 'link-box' }, glyph('link'), input),
+      el('div', { className: 'actions' }, button('Chép link', () => copyText(link(), 'Đã chép link, gửi cho bạn của bạn nhé.'), 'primary', 'copy'),
+        navigator.share && button('Chia sẻ…', () => navigator.share({ title: 'Đấu cờ với mình nhé!', url: link() }).catch(() => {}), '', 'send'), button('Hủy', close)),
+      el('p', { className: 'muted', textContent: 'Gửi link này qua Zalo, Messenger… Người mở link sẽ vào chơi ngay. Giữ trang này mở.' }),
+    ];
   }
 
   function inviteBox() {
-    if (s.full) return [el('b', { textContent: 'Phòng này đã đủ hai người.' }), button('Đóng', close)];
-    if (!s.room) return [el('b', { textContent: 'Đang tìm phòng của bạn bạn…' }), el('small', { textContent: 'Người mời cần giữ trang của họ mở.' }), button('Hủy', close)];
-    if (s.joined) return [el('b', { textContent: 'Đang vào ván…' }), button('Hủy', close)];
+    if (s.full) return [owl('worry'), el('h2', { textContent: 'Phòng này đã đủ hai người.' }), button('Đóng', close)];
+    if (!s.room) return [owl('think'), el('h2', { textContent: 'Đang tìm phòng của bạn bạn…' }), dots(), el('p', { className: 'muted', textContent: 'Người mời cần giữ trang của họ mở.' }), button('Hủy', close)];
+    if (s.joined) return [art('friends'), el('h2', { textContent: 'Đang vào ván…' }), dots(), button('Hủy', close)];
     return [
-      el('div', { className: 'row center' }, faceBox(s.peer.face), el('div', {}, el('b', { textContent: `${s.peer.name === NOBODY ? 'Một người bạn' : s.peer.name} mời bạn đấu cờ` }), el('small', { textContent: `${tcText(s.room.tc)} · bạn cầm ${myColor() === 'w' ? 'Trắng' : 'Đen'}` }))),
-      nameField(),
-      el('div', { className: 'actions' }, button('Từ chối', close), button('Vào chơi', () => { s.joined = true; send(); draw(); }, 'primary')),
+      faceBox(s.peer.face, 'giant'), el('h2', { textContent: `${s.peer.name === NOBODY ? 'Một người bạn' : s.peer.name} mời bạn đấu cờ` }), terms(), nameField(),
+      el('div', { className: 'actions' }, button('Từ chối', close), button('Vào chơi', () => { s.joined = true; send(); draw(); }, 'primary', 'play')),
     ];
   }
 
@@ -231,14 +235,14 @@ export function createOnline({ state, play, startGame, render, say }) {
     bar.hidden = !inGame();
     if (bar.hidden) return;
     const { peer } = s, over = !!state.play.result, rows = [];
-    if (peer.gone) rows.push(el('p', { textContent: `${peer.name} đã rời phòng.` }));
-    else if (peer.away || !s.relays) rows.push(el('p', { className: 'warn', textContent: s.relays ? `${peer.name} mất kết nối, đang chờ quay lại…` : 'Bạn đang mất mạng, đang nối lại…' }));
+    if (peer.gone) rows.push(el('p', { className: 'tip leave' }, glyph('leave'), el('span', { textContent: `${peer.name} đã rời phòng.` })));
+    else if (peer.away || !s.relays) rows.push(el('p', { className: 'tip warning' }, glyph('offline'), el('span', { textContent: s.relays ? `${peer.name} mất kết nối, đang chờ quay lại…` : 'Bạn đang mất mạng, đang nối lại…' })));
     if (!over && (peer.claim || peer.gone)) rows.push(button('Kết thúc: đối thủ bỏ ván', () => { play.conclude({ score: myColor() === 'w' ? '1-0' : '0-1', reason: 'đối thủ bỏ ván' }); send(); }));
-    if (s.theirOffer) rows.push(el('div', { className: 'offer' }, el('span', { textContent: `${peer.name} đề nghị hòa` }),
+    if (s.theirOffer) rows.push(el('div', { className: 'offer' }, glyph('handshake'), el('span', { textContent: `${peer.name} đề nghị hòa` }),
       button('Từ chối', () => { s.declined = state.game.moves.length; s.theirOffer = false; send(); draw(); }), button('Đồng ý', () => { play.conclude({ score: '1/2-1/2', reason: 'thỏa thuận hòa' }); send(); }, 'primary')));
-    if (over && s.theirRematch && s.rematch !== s.started) rows.push(el('div', { className: 'offer' }, el('span', { textContent: `${peer.name} muốn đấu lại` }), button('Đồng ý', rematch, 'primary')));
-    if (over && s.rematch === s.started && !peer.gone) rows.push(el('p', { textContent: 'Đã mời đấu lại, đang chờ trả lời…' }));
-    rows.push(el('div', { className: 'chips emotes' }, ...EMOTES.map((text) => button(text, () => { s.emote = { n: Date.now(), text }; send(); toast(`Đã gửi: ${text}`); }))));
+    if (over && s.theirRematch && s.rematch !== s.started) rows.push(el('div', { className: 'offer' }, glyph('redo'), el('span', { textContent: `${peer.name} muốn đấu lại` }), button('Đồng ý', rematch, 'primary')));
+    if (over && s.rematch === s.started && !peer.gone) rows.push(el('p', { className: 'tip' }, glyph('hourglass'), el('span', { textContent: 'Đã mời đấu lại, đang chờ trả lời…' })));
+    rows.push(el('div', { className: 'emote-title' }, faceBox(peer.face, 'large'), el('b', { textContent: `Nhắn ${peer.name}` })), el('div', { className: 'chips emotes' }, ...EMOTES.map((text) => button(text, () => { s.emote = { n: Date.now(), text }; send(); if (prefs.chat) say(text, true); else toast(`Đã gửi: ${text}`); }))));
     bar.replaceChildren(...rows);
   }
 

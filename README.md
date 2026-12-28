@@ -1,9 +1,17 @@
-# TCNS Chess — engine cờ vua UCI bằng JavaScript
+# MyOwnEngine
+
+![MyOwnEngine: chơi cờ, giải câu đố, học khai cuộc và phân tích ván](web/icons/share.jpg)
 
 **Chơi ngay:** https://my-own-engine-jp6e.vercel.app
 
-Engine cờ vua viết bằng Node.js thuần (≥ 18), không cần cài thư viện nào. Nói chuyện qua giao thức UCI nên dùng được với
-Cute Chess, Arena, Lichess-bot, v.v.
+Trang web chơi cờ, giải câu đố, học và phân tích ván, miễn phí, không cần tài khoản. Bên trong có một engine cờ vua tự viết bằng Node.js thuần (≥ 18),
+không cần cài thư viện nào, nói chuyện qua giao thức UCI nên dùng được với Cute Chess, Arena, Lichess-bot, v.v.
+
+| Trang chủ | Đấu với máy |
+| --- | --- |
+| ![Trang chủ](docs/trang-chu.webp) | ![Đấu với máy, huấn luyện viên chấm từng nước](docs/choi.webp) |
+| **Phân tích ván** | **Học cờ** |
+| ![Phân tích từng nước với Stockfish](docs/phan-tich.webp) | ![Trang học](docs/hoc.webp) |
 
 ## Trang web
 
@@ -17,6 +25,7 @@ trong trình duyệt, sao lưu và khôi phục ở trang Hồ sơ.
 - **Phân tích:** lấy ván theo tài khoản Chess.com hoặc Lichess, link ván, PGN, tệp PGN, FEN, hoặc tự xếp thế cờ. Có tổng kết, độ chính xác, Elo ước tính
   của ván, điểm nhấn, thử lại nước sai, các biến của máy, biểu đồ. Số liệu tính theo công thức riêng nên khác Game Review của Chess.com.
 - **Chia sẻ:** link chứa sẵn cả ván, PGN, FEN, ảnh thế cờ.
+- **Giao diện:** nền tối, nền sáng hoặc theo máy, ba bộ quân, tám màu bàn cờ; dùng được trên điện thoại và cài thành ứng dụng.
 - Phím tắt: mũi tên tua ván, phím cách tự chạy, F lật bàn, T hiện đòn chiến thuật. Chuột phải để tô ô và vẽ mũi tên.
 
 ### Đấu với bạn hoạt động thế nào
@@ -30,7 +39,9 @@ sang máy chủ riêng. Không có trọng tài: luật và đồng hồ do hai 
 - Chạy trên máy: tải Stockfish từ https://stockfishchess.org/download/ rồi giải nén vào `engines/stockfish/`, hoặc đặt `STOCKFISH_PATH`. Không có thì trang dùng
   engine của dự án. Bản web dùng Stockfish 19 lite (WASM). Stockfish theo giấy phép GPLv3.
 - Tên khai cuộc và câu đố: kho mở của Lichess (CC0). Cập nhật bằng `tools/import-openings.js` và `tools/import-puzzles.js`.
-- Quân cờ mặc định trong `web/pieces/tcns/` là hình tự vẽ (`tools/make-pieces.js`). Bộ "Cổ điển" là "cburnett" của Colin M.L. Burnett (CC BY-SA 3.0 / GPL).
+- Tranh minh họa, chân dung và hai bộ quân "Ngà", "Gỗ" là hình 3D tự dựng bằng mã trong `tools/art/`. Sửa mô hình xong thì chạy `node tools/art/bake.js <tên hình>`
+  để dựng lại (cần Edge hoặc Chrome và card đồ họa hỗ trợ WebGL2). Bộ "Cổ điển" là "cburnett" của Colin M.L. Burnett (CC BY-SA 3.0 / GPL).
+- Phông chữ Nunito (SIL OFL 1.1) và biểu tượng Phosphor Icons (MIT); giấy phép ở `web/fonts/LICENSES.txt`.
 - Mở ván theo link Chess.com dựa vào một endpoint không công bố, có thể ngừng hoạt động; khi đó dùng tên tài khoản hoặc PGN.
 - Sửa bài trong `src/openings.js` hoặc `src/lessons.js` xong, chạy `node tools/check-lessons.js` để Stockfish rà lại.
 
@@ -68,6 +79,8 @@ Lệnh UCI hỗ trợ: `uci`, `isready`, `ucinewgame`, `position [startpos|fen �
 | `web/play.js`, `web/online.js`, `web/relay.js` | Ván đang đấu, phòng đấu với bạn, đường chuyển tin |
 | `web/drill.js`, `web/puzzles.js`, `web/learn.js` | Chế độ luyện, câu đố, trang học |
 | `web/import.js`, `web/analyzer.js`, `web/review-view.js` | Lấy ván, phân tích cả ván, trang tổng kết |
+| `web/style.css`, `web/art.js`, `web/icons.js` | Giao diện, tranh minh họa, biểu tượng |
+| `tools/art/` | Mô hình 3D và bộ dò tia dựng ra các hình trong `web/art/`, `web/pieces/` |
 | `web/sw.js` | Mở được khi mất mạng (chỉ ở bản đăng web) |
 | `src/play.js` | Chơi thử trong terminal |
 | `test/engine.test.js` | Perft 5 thế chuẩn, kiểm tra hash, chiếu hết, ăn quân, hòa, UCI |
@@ -80,7 +93,7 @@ Lệnh UCI hỗ trợ: `uci`, `isready`, `ucinewgame`, `position [startpos|fen �
 - Bản 28/12/2026 thắng bản trước đó 65, hòa 8, thua 23 trong 96 ván (60 ms/nước), khoảng +163 Elo (khoảng tin cậy 95%: 95–245).
 - Hướng cải thiện tiếp: sách khai cuộc, tinh chỉnh hệ số đánh giá, ghép cặp với người lạ (cần máy chủ).
 
-## Đăng web (MyOwnEngine)
+## Đăng web
 
 `npm run build` gom trang tĩnh vào `dist/`; `npx vercel deploy --prod` đăng lên Vercel theo `vercel.json`.
 Ở bản web, Stockfish 19 lite (WASM, trong `web/vendor/stockfish/`, GPLv3) chạy ngay trong trình duyệt, còn `api/` gọi Chess.com hộ.

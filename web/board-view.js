@@ -1,6 +1,6 @@
 // Bàn cờ lớn: vẽ quân, tô ô, mũi tên, kéo thả, bảng chọn quân phong cấp, hiệu ứng trượt.
 import { CLASSES } from '../src/analysis.js';
-import { $, el, svg, icon, pieceImg, LETTERS } from './ui.js';
+import { $, el, svg, glyph, icon, pieceImg, LETTERS } from './ui.js';
 import { prefs } from './prefs.js';
 
 export const squareOf = (name) => (name.charCodeAt(0) - 97) + (Number(name[1]) - 1) * 16;
@@ -8,7 +8,7 @@ export const nameOf = (sq) => String.fromCharCode(97 + (sq & 7)) + ((sq >> 4) + 
 
 const SLIDE_MS = 170;
 const COLORS = { best: '#2f8fe0', better: '#6fae3c', user: '#f5a300' };
-const KING_MARK = { win: '♛', mate: '#', resign: '⚑', time: '⏱', draw: '½' };
+const KING_MARK = { win: () => glyph('crown'), mate: () => '#', resign: () => glyph('flag'), time: () => glyph('clock'), draw: () => '½' };
 const PIECE_NAMES = ['', 'Tốt', 'Mã', 'Tượng', 'Xe', 'Hậu', 'Vua'];
 
 // tap(sq): bấm vào một ô, trả về true nếu cú bấm đã được dùng để đi quân.
@@ -169,7 +169,7 @@ export function createBoardView({ state, render, press, tap, liftable, drop, pro
         if (prefs.coords && y === 7) cell.append(el('span', { className: 'coord file', textContent: 'abcdefgh'[f] }));
         if (sq === to && kind) cell.append(icon(kind, 'badge'));
         const end = kings && (p & 7) === 6 && kings[p >> 3 ? 'b' : 'w'];
-        if (end) cell.append(el('span', { className: `badge king-${end}`, textContent: KING_MARK[end] }));
+        if (end) cell.append(el('span', { className: `badge king-${end}` }, KING_MARK[end]()));
         cells.push(cell);
       }
     }

@@ -70,7 +70,7 @@ test('máy chủ chỉ phục vụ tệp được phép', async () => {
     }).on('error', reject).end();
   });
   try {
-    for (const path of ['/', '/web/app.js', '/web/style.css', '/web/analysis-worker.js', '/src/engine.js', '/web/pieces/wN.svg', '/web/pieces/tcns/bQ.svg', '/web/play.js', '/web/sound.js', '/src/game.js', '/src/opening-names.js', '/web/icons/icon-192.png', '/web/manifest.webmanifest']) {
+    for (const path of ['/', '/web/app.js', '/web/style.css', '/web/analysis-worker.js', '/src/engine.js', '/web/pieces/wN.svg', '/web/pieces/nga/bQ.webp', '/web/pieces/go/wK.webp', '/web/art/hero.webp', '/web/fonts/nunito-latin.woff2', '/web/fonts/LICENSES.txt', '/web/play.js', '/web/sound.js', '/src/game.js', '/src/opening-names.js', '/web/icons/icon-192.png', '/web/manifest.webmanifest']) {
       assert.equal(await get(path), 200, path);
     }
     // Mọi mô-đun mà giao diện nạp đều phải có trong danh sách.

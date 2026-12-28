@@ -1,6 +1,8 @@
 // Công cụ vẽ giao diện dùng chung: tạo phần tử, biểu tượng, quân cờ, bàn cờ nhỏ, hộp thoại, thông báo.
 import { CLASSES } from '../src/analysis.js';
 import { Position } from '../src/board.js';
+import { art } from './art.js';
+import { ICONS } from './icons.js';
 import { prefs } from './prefs.js';
 
 export const $ = (id) => document.getElementById(id);
@@ -12,7 +14,6 @@ export function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-export const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, className, onclick });
 
 export function svg(tag, attrs, ...children) {
   const node = document.createElementNS(SVG, tag);
@@ -20,7 +21,20 @@ export function svg(tag, attrs, ...children) {
   node.append(...children);
   return node;
 }
-const glyph = (d) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d }));
+const shape = (d, size) => svg('svg', { viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' }, svg('path', { d }));
+// Biểu tượng một màu trên các nút, xem icons.js.
+export const glyph = (name) => shape(ICONS[name], 256);
+
+// Dòng chữ ngắn xen biểu tượng: mỗi phần là chữ, hoặc [biểu tượng, chữ, lớp].
+export const inline = (parts) => [parts].flat().filter((part) => part || part === 0).map((part) => (Array.isArray(part)
+  ? el('span', { className: `with-glyph ${part[2] ?? ''}` }, glyph(part[0]), part[1]) : part));
+
+// Nút chữ, có thể kèm biểu tượng phía trước.
+export function button(text, onclick, className = '', glyphName = '') {
+  const node = el('button', { type: 'button', className, onclick }, glyphName && glyph(glyphName), text && el('span', { textContent: text }));
+  if (glyphName) node.dataset.glyph = glyphName;
+  return node;
+}
 
 // ---------- Biểu tượng loại nước đi ----------
 const SHAPES = {
@@ -33,41 +47,56 @@ const SHAPES = {
 };
 export const icon = (kind, className = 'icon') => {
   const node = el('span', { className: `${className} k-${kind}`, title: CLASSES[kind].label });
-  node.append(SHAPES[kind] ? glyph(SHAPES[kind]) : CLASSES[kind].mark);
+  node.append(SHAPES[kind] ? shape(SHAPES[kind], 24) : CLASSES[kind].mark);
   return node;
 };
 
 // ---------- Quân cờ ----------
-export const pieceSrc = (name) => `web/pieces/${prefs.pieces === 'classic' ? '' : 'tcns/'}${name}.svg`;
+const SETS = { nga: ['nga/', 'webp'], go: ['go/', 'webp'], classic: ['', 'svg'] };
+export function pieceSrc(name, set = prefs.pieces) {
+  const [dir, type] = SETS[set] ?? SETS.nga;
+  return `web/pieces/${dir}${name}.${type}`;
+}
 export const pieceImg = (color, type, className = '') =>
-  el('img', { src: pieceSrc(color + LETTERS[type]), className, alt: LETTERS[type], draggable: false });
+  el('img', { src: pieceSrc(color + LETTERS[type]), className, alt: LETTERS[type], draggable: false, decoding: 'sync' });
+export const allPieces = () => ['w', 'b'].flatMap((c) => [...'PNBRQK'].map((n) => pieceSrc(c + n)));
 
-// Bàn cờ nhỏ chỉ để xem.
+// Bàn cờ nhỏ chỉ để xem. Ô tối là một hình SVG để mép ô luôn sắc nét ở mọi cỡ.
+const DARK_SQUARES = Array.from({ length: 32 }, (_, i) => `M${(i * 2) % 8 + ((i >> 2) % 2 ? 0 : 1)} ${i >> 2}h1v1h-1z`).join('');
+// fen rỗng: bàn trống, để giữ chỗ trong lúc chờ.
 export function miniBoard(fen, flipped = false) {
-  const { sq } = new Position(fen);
-  const cells = [];
-  for (let y = 0; y < 8; y++) {
-    for (let x = 0; x < 8; x++) {
-      const f = flipped ? 7 - x : x, r = flipped ? y : 7 - y, p = sq[r * 16 + f];
-      cells.push(el('div', { className: (f + r) % 2 ? 'light' : 'dark' }, p !== 0 && pieceImg(p >> 3 ? 'b' : 'w', p & 7)));
-    }
+  const sq = fen ? new Position(fen).sq : [], men = [svg('svg', { viewBox: '0 0 8 8', 'shape-rendering': 'crispEdges' }, svg('path', { d: DARK_SQUARES }))];
+  for (let at = 0; at < 128; at++) {
+    if (at & 0x88 || !sq[at]) continue;
+    const f = at & 7, r = at >> 4, img = pieceImg(sq[at] >> 3 ? 'b' : 'w', sq[at] & 7);
+    img.style.gridArea = `${flipped ? r + 1 : 8 - r} / ${flipped ? 8 - f : f + 1}`;
+    men.push(img);
   }
-  return el('div', { className: 'mini-board', ariaHidden: 'true' }, ...cells);
+  return el('div', { className: 'mini-board', ariaHidden: 'true' }, ...men);
 }
 
-// Một dòng trong danh sách ván. result: 'win' | 'loss' | 'draw' | '' (không rõ bên nào là bạn).
-const RESULTS = { win: ['+', 'Thắng'], loss: ['−', 'Thua'], draw: ['=', 'Hòa'] };
-export const gameRow = ({ result, mark = '', title, note, right, open }) => el('button', { type: 'button', className: 'game-row', onclick: open },
-  el('i', { className: result, textContent: RESULTS[result]?.[0] ?? mark, title: RESULTS[result]?.[1] ?? '' }),
-  el('span', {}, el('b', { textContent: title }), el('small', { textContent: note })), el('em', { textContent: right }));
+// Ngày viết gọn: hôm nay, hôm qua, 25/12, thêm năm nếu không phải năm nay.
+export function dayText(date) {
+  const d = new Date(date), now = new Date(), start = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate()), ago = Math.round((start(now) - start(d)) / 86400000);
+  return ago === 0 ? 'hôm\u00a0nay' : ago === 1 ? 'hôm\u00a0qua' : `${d.getDate()}/${d.getMonth() + 1}${d.getFullYear() === now.getFullYear() ? '' : `/${d.getFullYear()}`}`;
+}
 
-export const faceBox = (face, className = '') => el('div', { className: `face-box ${className}`, textContent: face, ariaHidden: 'true' });
+// Một dòng trong danh sách ván. result: 'win' | 'loss' | 'draw' | '' (không rõ bên nào là bạn). note: xem inline. face: hình đối thủ, nếu có.
+const RESULTS = { win: ['+', 'Thắng'], loss: ['−', 'Thua'], draw: ['=', 'Hòa'] };
+export const gameRow = ({ result, mark = '', title, note, right, tone = '', open, face, color }) => el('button', { type: 'button', className: 'game-row', onclick: open },
+  face, el('i', { className: result, textContent: RESULTS[result]?.[0] ?? mark, title: RESULTS[result]?.[1] ?? '' }),
+  el('span', {}, el('b', {}, color && el('u', { className: `dot ${color}`, title: color === 'w' ? 'Bạn cầm Trắng' : 'Bạn cầm Đen' }), title), el('small', {}, ...inline(note))),
+  right ? el('em', { className: tone, textContent: right }) : el('em', { className: 'go' }, el('span', { textContent: 'Phân tích' }), glyph('next')));
+
+// Khối trống: hình lớn, một câu và nút nên bấm.
+export const emptyState = (picture, title, text, ...actions) => el('div', { className: 'empty-state' }, picture,
+  el('div', {}, el('b', { textContent: title }), text && el('p', { textContent: text }), actions.length > 0 && el('div', { className: 'actions' }, ...actions)));
 
 // ---------- Thông báo ngắn ----------
 let toastTimer = null;
 export function toast(text, isError = false) {
   const node = $('toast');
-  node.textContent = text;
+  node.replaceChildren(glyph(isError ? 'warning' : 'check'), el('span', { textContent: text }));
   node.className = isError ? 'show error' : 'show';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { node.className = ''; }, isError ? 5000 : 2600);
@@ -83,25 +112,26 @@ export async function copyText(text, done = 'Đã chép.') {
 }
 
 // ---------- Hộp thoại ----------
-// Trả về Promise, xong khi hộp thoại đóng; giá trị là giá trị đưa vào close(value).
-export function openDialog(title, build, className = '') {
+// picture: tên hình ở đầu hộp thoại, xem art.js. Trả về Promise, xong khi hộp thoại đóng; giá trị là giá trị đưa vào close(value).
+export function openDialog(title, build, className = '', picture = '') {
   return new Promise((resolve) => {
-    const dialog = el('dialog', { className });
+    const dialog = el('dialog', { className, tabIndex: -1 });
     // Báo xong ngay khi bấm, không đợi sự kiện close: trình duyệt có thể hoãn sự kiện đó.
     const finish = (v) => { dialog.remove(); resolve(v); };
     const close = (v) => { dialog.close(); finish(v); };
-    const x = button('✕', () => close(), 'ghost close');
+    const x = button('', () => close(), 'ghost close', 'close');
     x.ariaLabel = 'Đóng';
-    dialog.append(el('div', { className: 'dialog-head' }, el('h2', { textContent: title }), x), el('div', { className: 'dialog-body' }, ...[build(close)].flat()));
+    dialog.append(el('div', { className: 'dialog-head' }, picture && art(picture), el('h2', { textContent: title }), x), el('div', { className: 'dialog-body' }, ...[build(close)].flat()));
     // Bấm ra ngoài thì đóng.
     dialog.addEventListener('pointerdown', (e) => { if (e.target === dialog) close(); });
     dialog.addEventListener('close', () => finish()); // phím Esc
     document.body.append(dialog);
     dialog.showModal();
+    dialog.focus(); // đừng để viền sáng nằm sẵn ở nút Đóng
   });
 }
 
 export const confirmDialog = (title, text, yes = 'Đồng ý', no = 'Không') => openDialog(title, (close) => [
   el('p', { textContent: text }),
   el('div', { className: 'actions' }, button(no, () => close(false)), button(yes, () => close(true), 'primary')),
-], 'narrow').then(Boolean);
+], 'narrow', 'owl-think').then(Boolean);

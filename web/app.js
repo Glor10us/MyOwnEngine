@@ -9,6 +9,7 @@ import { toPgn, toSan } from '../src/pgn.js';
 import { fenAt, judgeAround, reportOf } from '../src/review.js';
 import { THEMES, tacticsIn } from '../src/tactics.js';
 import { createAnalyzer } from './analyzer.js';
+import { faceBox, preload } from './art.js';
 import { createBoardView, squareOf } from './board-view.js';
 import { botOf, say } from './bots.js';
 import { createDrill, movesFromUci } from './drill.js';
@@ -33,7 +34,7 @@ import { shareDialog, unpackText } from './share.js';
 import { moveSound } from './sound.js';
 import { currentPosition, currentUci, moverAt, showGame, startFen, state, unselect } from './state.js';
 import { markLearned, profile, recordGame, recordMissed } from './store.js';
-import { $, confirmDialog, pieceSrc, toast } from './ui.js';
+import { $, allPieces, confirmDialog, glyph, toast } from './ui.js';
 
 const PAGES = { home: '#/', play: '#/choi', puzzle: '#/cau-do', learn: '#/hoc', review: '#/xem-lai', profile: '#/ho-so' };
 const BOARD = '#/ban-co', EDITOR = '#/sap-co';
@@ -45,12 +46,18 @@ const modeOf = () => (state.drill ? 'drill' : state.play ? (state.play.result ? 
 
 // ---------- Các phần ----------
 
+function onlineSay(text, mine = false) {
+  if (!state.play) return;
+  players.say(mine ? state.play.color : other(state.play.color), text, render);
+  render();
+}
+
 const play = createPlay({ state, render, think, onError: fail, onFinish, onTurn, onMove, onTick: () => players.tick() });
 const drill = createDrill({ state, render, prepare: () => stopAll() });
 const live = createLive({ state, render, play, onError: fail, onJudged: checkHold });
 const players = createPlayers({ state, play });
 const analyzer = createAnalyzer({ state, render, onDone: onAnalyzed, onError: fail });
-const online = createOnline({ state, play, render, startGame: startPlay, say: (text) => players.say(other(state.play.color), text, render) });
+const online = createOnline({ state, play, render, startGame: startPlay, say: onlineSay });
 const board = createBoardView({
   state, render, promote: tryMove,
   press: (sq, e) => state.view === 'editor' && editor.press(sq, e),
@@ -65,7 +72,7 @@ const review = createReviewView({
   deeper: () => { const { key, request } = here(); live.deeper(request, key); render(); },
 });
 const drawMoves = createMovesView({ state, go, moverOf: moverAt, trimBranch: (n) => { state.branch.length = n; unselect(); render(); } });
-const puzzles = createPuzzles({ state, drill, render, showPage: () => openPage('puzzle') });
+const puzzles = createPuzzles({ state, drill, render, showPage: (top) => openPage('puzzle', top) });
 const learn = createLearn({
   drill, render, showLesson, themes: () => openPage('puzzle'),
   startEndgame: (e) => startPlay({ color: e.side, level: 'l8', startFen: e.fen, lesson: e }),
@@ -74,9 +81,9 @@ const importer = createImport({ openGame, openPosition, openEditor: () => showEd
 const profilePage = createProfile({ openGame, adviceButtons: puzzles.adviceButtons });
 const setup = createSetup({ start: startPlay, host: (options) => online.host(options).catch(fail), resume, render });
 const home = createHome({
-  openGame, learn, solver: puzzles.solver,
+  openGame, learn,
   go: {
-    play: () => openPage('play'), friend: () => { setup.mode('friend'); openPage('play'); }, puzzle: () => puzzles.begin('rated'), daily: () => puzzles.begin('daily'),
+    play: () => openPage('play'), bot: () => { setup.mode('bot'); openPage('play'); }, friend: () => { setup.mode('friend'); openPage('play'); }, learn: () => openPage('learn'), puzzle: () => puzzles.begin('rated'), daily: () => puzzles.begin('daily'),
     review: () => openPage('review'), profile: () => openPage('profile'), resume,
   },
 });
@@ -114,7 +121,8 @@ function busyOnline() {
   return busy;
 }
 
-async function openPage(page) {
+// top: luôn về đầu trang, kể cả khi quay lại trang vừa rời.
+async function openPage(page, top = false) {
   if (online.inGame() && play.active()) {
     render(); // giữ nguyên địa chỉ trong lúc hỏi
     if (!await confirmDialog('Rời ván đang đấu?', 'Bạn sẽ bị xử thua ván này.', 'Rời ván', 'Ở lại')) return;
@@ -125,11 +133,12 @@ async function openPage(page) {
     leaveAll();
     if (!keep) state.game = null;
   }
-  if (state.page !== page) window.scrollTo(0, 0);
+  const back = !top && state.view === 'board' && state.page === page;
   Object.assign(state, { view: 'page', page });
   unselect();
   render();
   DRAW_PAGE[page]();
+  for (const box of [document.scrollingElement, $('page')]) box.scrollTop = back ? readAt : 0;
 }
 
 function showBoard() {
@@ -380,7 +389,7 @@ function onFinish(result) {
   if (moves.length < 2) return;
   const rated = bot && !helped && moves.length >= 6 && state.game.startFen === START_FEN;
   state.play.delta = recordGame({
-    pgn: toPgn(state.game), title: bot?.name ?? peer?.name ?? 'Hai người cùng máy', face: bot?.face ?? peer?.face ?? '👥', color: color === 'both' ? null : color,
+    pgn: toPgn(state.game), title: bot?.name ?? peer?.name ?? 'Hai người cùng máy', face: bot?.face ?? peer?.face ?? 'same', color: color === 'both' ? null : color,
     score: result.score, reason: result.reason, plies: moves.length, botElo: rated ? bot.elo : null,
   });
   if (bot) players.say(other(color), say(result.score === '1/2-1/2' ? 'draw' : (result.score === '1-0') === (color === 'w') ? 'loss' : 'win'), render);
@@ -552,7 +561,7 @@ function drawBoard() {
 
   panel.draw({ mode, pos, fen, current, judged, tactics: shownTactics, focus });
   review.drawReport();
-  review.drawLines(fen, current, usingStockfish() ? 'Stockfish' : 'Engine TCNS', live.busy(key));
+  review.drawLines(fen, current, usingStockfish() ? 'Stockfish' : 'MyOwnEngine', live.busy(key));
   if (!$('moves').hidden) drawMoves();
   review.drawGraph();
 
@@ -569,11 +578,22 @@ const release = () => { pressing = false; if (waiting) render(); };
 window.addEventListener('pointerup', () => setTimeout(release));
 window.addEventListener('pointercancel', release);
 
+// Mở bàn cờ hay đổi thẻ thì cuộn về đầu. readAt: chỗ đang đọc trước khi rời một trang, để quay lại đúng chỗ đó.
+let place = '', readAt = 0;
+function settle(now) {
+  if (now === place) return;
+  if (place === 'page') readAt = Math.max(document.scrollingElement.scrollTop, $('page').scrollTop);
+  place = now;
+  if (now !== 'page') $('game').scrollTop = document.scrollingElement.scrollTop = 0;
+}
+
 function render() {
   if (pressing) { waiting = true; return; }
   waiting = false;
   syncRoute();
-  Object.assign(document.body.dataset, { view: state.view, page: state.page, mode: state.view === 'board' ? modeOf() : '' });
+  const mode = state.view === 'board' ? modeOf() : '', tab = mode === 'review' ? state.tab : '';
+  settle(state.view === 'page' ? 'page' : `${state.view} ${mode} ${tab}`);
+  Object.assign(document.body.dataset, { view: state.view, page: state.page, mode, tab });
   for (const link of document.querySelectorAll('#nav [data-page]')) link.classList.toggle('active', state.view === 'page' && link.dataset.page === state.page);
   for (const name of Object.keys(PAGES)) if (name !== 'play') $(`page-${name}`).hidden = state.view !== 'page' || state.page !== name;
   $('setup').hidden = state.view !== 'page' || state.page !== 'play';
@@ -598,6 +618,7 @@ function render() {
       drawPlay();
     }
   }
+  $('title').classList.toggle('long', $('title').textContent.length > 20); // tên dài thì chữ nhỏ hơn, hai dòng
   drawTitle();
 }
 const drawTitle = () => { document.title = document.hidden && play.active() && play.canMove() && state.play.color !== 'both' ? '● Đến lượt bạn!' : 'MyOwnEngine: chơi cờ, giải câu đố, học và phân tích ván'; };
@@ -607,7 +628,7 @@ document.addEventListener('visibilitychange', drawTitle);
 
 let auto = null;
 function stopAuto() { clearInterval(auto); auto = null; drawAuto(); }
-function drawAuto() { $('auto-icon').setAttribute('d', auto ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'); }
+function drawAuto() { $('auto').replaceChildren(glyph(auto ? 'pause' : 'play')); }
 function toggleAuto() {
   if (auto) return stopAuto();
   if (state.ply >= state.game.moves.length) jump(0);
@@ -649,10 +670,16 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Khởi động ----------
 
+const bright = matchMedia('(prefers-color-scheme: light)');
 function applyLook() {
   document.body.dataset.board = prefs.board;
-  for (const img of document.querySelectorAll('[data-piece]')) img.src = pieceSrc(img.dataset.piece);
+  const theme = prefs.theme === 'auto' ? (bright.matches ? 'light' : 'dark') : prefs.theme;
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name=theme-color]').content = theme === 'light' ? '#ffffff' : '#0b1416';
+  $('nav-face').replaceChildren(faceBox(prefs.face));
 }
+bright.addEventListener('change', applyLook);
+for (const node of document.querySelectorAll('[data-icon]')) node.prepend(glyph(node.dataset.icon));
 onPref((key) => {
   applyLook();
   if (['engine', 'speed', 'lines'].includes(key)) live.clear();
@@ -668,4 +695,6 @@ await initEngines().catch((e) => toast(`Không mở được engine: ${e.message
 await applyRoute();
 if (!secretIn(location.hash)) online.restore().then((found) => { if (found && !online.inGame()) { setup.mode('friend'); openPage('play'); } });
 loadOpeningNames().then(render, () => {});
+// Nạp sẵn hình sẽ cần khi vào bàn cờ, lúc trình duyệt đang rảnh.
+setTimeout(() => preload([...allPieces(), ...['calm', 'happy', 'wow', 'worry', 'think'].map((mood) => `web/art/owl-${mood}.webp`)]), 1200);
 if (HOSTED) navigator.serviceWorker?.register('/sw.js').catch(() => {});

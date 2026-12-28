@@ -1,12 +1,21 @@
 // Trang Học: luật cơ bản, khai cuộc, gambit, bẫy, tàn cuộc, chiến lược, ván mẫu.
 import { OPENINGS, GAMES } from '../src/openings.js';
 import { BASICS, ENDGAMES, STRATEGY } from '../src/lessons.js';
+import { parsePgn } from '../src/pgn.js';
+import { art, owl } from './art.js';
 import { isLearned, markLearned, puzzleStats } from './store.js';
-import { $, button, el, miniBoard } from './ui.js';
+import { $, button, el, emptyState, glyph, miniBoard } from './ui.js';
 
 const LEVEL = ['', 'Dễ', 'Vừa', 'Khó'];
-const TABS = [['basic', 'Cơ bản'], ['opening', 'Khai cuộc'], ['gambit', 'Gambit'], ['trap', 'Bẫy'], ['endgame', 'Tàn cuộc'], ['strategy', 'Chiến lược'], ['game', 'Ván mẫu']];
+export const TABS = [['basic', 'Cơ bản', 'icon-pawn'], ['opening', 'Khai cuộc', 'knight'], ['gambit', 'Gambit', 'bishop'], ['trap', 'Bẫy', 'queen'], ['endgame', 'Tàn cuộc', 'icon-king'], ['strategy', 'Chiến lược', 'rook'], ['game', 'Ván mẫu', 'trophy']];
 const lineId = (o, i) => `${o.id}/${i}`;
+// Thế cờ cuối của biến đầu tiên, để vẽ lên thẻ của khai cuộc đó.
+const pictures = new Map();
+function pictureOf(o, i = 0) {
+  const id = lineId(o, i);
+  if (!pictures.has(id)) pictures.set(id, parsePgn(o.lines[i][1]).moves.at(-1).fen);
+  return pictures.get(id);
+}
 const lines = (cat) => (cat === 'game' ? GAMES : OPENINGS.filter((o) => o.cat === cat));
 
 // Mã của mọi bài trong một mục, để tính tiến độ.
@@ -25,7 +34,7 @@ export function createLearn({ drill, render, startEndgame, showLesson, themes })
   function openLine(o, i, mode = 'study') {
     const [name, text, side] = o.lines[i];
     drill.line({
-      title: `${o.name}: ${name}`, idea: o.idea, text, side: side ?? o.side, over: o.cat === 'trap' || o.cat === 'game',
+      title: `${o.name.replace(/ \(.*\)/, '')}: ${name}`, idea: o.idea, text, side: side ?? o.side, over: o.cat === 'trap' || o.cat === 'game',
       onDone: (d) => { if (!d.mistakes) markLearned(lineId(o, i)); },
       next: () => {
         if (o.lines[i + 1]) return openLine(o, i + 1);
@@ -56,21 +65,27 @@ export function createLearn({ drill, render, startEndgame, showLesson, themes })
 
   // ---------- Trang danh sách ----------
 
-  const tick = (id) => (isLearned(id) ? '✓ ' : '');
-  const openingCard = (o) => el('details', { className: 'card', open: !!query },
-    el('summary', {}, el('b', { textContent: o.name }),
-      el('small', { textContent: `${o.cat === 'game' ? '' : o.side === 'w' ? 'Cho Trắng · ' : 'Cho Đen · '}${LEVEL[o.level]} · ${o.lines.filter((_, i) => isLearned(lineId(o, i))).length}/${o.lines.length} đã thuộc` })),
-    el('p', { textContent: o.idea }),
-    ...o.lines.map(([name], i) => el('div', { className: 'lesson-row' },
-      button(tick(lineId(o, i)) + name, () => openLine(o, i)), button('Luyện', () => openLine(o, i, 'practice'), 'small'))));
-  const boardCard = (item, note, text, open) => el('button', { type: 'button', className: 'card with-board', onclick: open },
-    miniBoard(item.fen, item.side === 'b'), el('span', {}, el('b', { textContent: tick(item.id) + item.name }), el('small', { textContent: note }), el('span', { textContent: text })));
+  const done = (id) => isLearned(id) && el('i', { className: 'learned', title: 'Đã học' }, glyph('check'));
+  const level = (n) => el('small', { className: `pill level-${n}`, textContent: LEVEL[n] });
+  const pill = (text, className = '') => el('small', { className: `pill ${className}`, textContent: text });
+  // Thẻ có bàn cờ: hình, tên, các nhãn, một đoạn ngắn.
+  const cardFace = (board, name, mark, pills, text) => [board, el('span', { className: 'card-text' }, el('b', {}, name, mark), el('span', { className: 'pills' }, ...pills), el('span', { className: 'excerpt', textContent: text }))];
+
+  function openingCard(o) {
+    const known = o.lines.filter((_, i) => isLearned(lineId(o, i))).length;
+    const pills = [o.cat !== 'game' && el('small', { className: 'pill' }, el('u', { className: `dot ${o.side}` }), o.side === 'w' ? 'Cho Trắng' : 'Cho Đen'), level(o.level), pill(`${known}/${o.lines.length} ${o.cat === 'game' ? 'ván' : 'biến'}`)].filter(Boolean);
+    return el('details', { className: 'card opening', open: !!query },
+      el('summary', { className: 'with-board' }, ...cardFace(miniBoard(pictureOf(o), o.side === 'b'), o.name, known === o.lines.length && el('i', { className: 'learned', title: 'Đã học' }, glyph('check')), pills, o.idea), glyph('down')),
+      ...o.lines.map(([name], i) => el('div', { className: 'lesson-row' },
+        el('button', { type: 'button', onclick: () => openLine(o, i) }, done(lineId(o, i)) || glyph('play'), el('span', { textContent: name })), button('Luyện', () => openLine(o, i, 'practice'), 'small', 'target'))));
+  }
+  const boardCard = (item, pills, text, open) => el('button', { type: 'button', className: 'card with-board', onclick: open }, ...cardFace(miniBoard(item.fen, item.side === 'b'), item.name, done(item.id), pills, text));
 
   function cards(id) {
     const match = (...texts) => !query || texts.join(' ').toLowerCase().includes(query);
-    if (id === 'basic') return BASICS.filter((b) => match(b.name, ...b.text)).map((b) => boardCard(b, b.tasks.length ? `${b.tasks.length} bài tập` : 'Bài đọc', b.text[0], () => openBasic(b)));
-    if (id === 'endgame') return ENDGAMES.filter((e) => match(e.name, e.text)).map((e) => boardCard(e, `${LEVEL[e.level]} · ${e.goal === 'win' ? 'Phải thắng' : 'Phải giữ hòa'} · cầm ${e.side === 'w' ? 'Trắng' : 'Đen'}`, e.text, () => openEndgame(e)));
-    if (id === 'strategy') return STRATEGY.filter((s) => match(s.name, ...s.text)).map((s) => boardCard(s, LEVEL[s.level], s.text[0], () => openStrategy(s)));
+    if (id === 'basic') return BASICS.filter((b) => match(b.name, ...b.text)).map((b) => boardCard(b, [pill(b.tasks.length ? `${b.tasks.length} bài tập` : 'Bài đọc')], b.text[0], () => openBasic(b)));
+    if (id === 'endgame') return ENDGAMES.filter((e) => match(e.name, e.text)).map((e) => boardCard(e, [pill(e.goal === 'win' ? 'Phải thắng' : 'Phải giữ hòa'), level(e.level), el('small', { className: 'pill' }, el('u', { className: `dot ${e.side}` }), e.side === 'w' ? 'Cầm Trắng' : 'Cầm Đen')], e.text, () => openEndgame(e)));
+    if (id === 'strategy') return STRATEGY.filter((s) => match(s.name, ...s.text)).map((s) => boardCard(s, [level(s.level)], s.text[0], () => openStrategy(s)));
     const out = [];
     let group = '';
     for (const o of lines(id).filter((x) => match(x.name, x.idea, ...x.lines.map((l) => l[0])))) {
@@ -84,7 +99,7 @@ export function createLearn({ drill, render, startEndgame, showLesson, themes })
     const list = $('learn-list');
     // Đang tìm thì tìm trong mọi mục.
     const found = query ? TABS.flatMap(([id, name]) => { const c = cards(id); return c.length ? [el('h2', { textContent: name }), ...c] : []; }) : cards(tab);
-    list.replaceChildren(...(found.length ? found : [el('p', { className: 'muted', textContent: 'Không tìm thấy bài nào.' })]));
+    list.replaceChildren(...(found.length ? found : [emptyState(owl('think'), 'Không tìm thấy bài nào', 'Thử một từ khác: Sicilian, gambit, đối vua, ghim…')]));
   }
 
   // Bài nên học tiếp: đi từ dễ tới khó. Đã biết chơi thì bỏ qua phần luật.
@@ -95,10 +110,10 @@ export function createLearn({ drill, render, startEndgame, showLesson, themes })
     for (const level of [1, 2, 3]) {
       for (const o of OPENINGS.filter((x) => x.level === level && x.cat === 'opening')) {
         const i = o.lines.findIndex((_, k) => !isLearned(lineId(o, k)));
-        if (i >= 0) return { name: `${o.name}: ${o.lines[i][0]}`, kind: 'Khai cuộc', open: () => openLine(o, i) };
+        if (i >= 0) return { name: `${o.name}: ${o.lines[i][0]}`, kind: 'Khai cuộc', fen: pictureOf(o, i), flipped: o.side === 'b', open: () => openLine(o, i) };
       }
       const e = ENDGAMES.find((x) => x.level === level && !isLearned(x.id));
-      if (e) return { name: e.name, kind: 'Tàn cuộc', fen: e.fen, open: () => openEndgame(e) };
+      if (e) return { name: e.name, kind: 'Tàn cuộc', fen: e.fen, flipped: e.side === 'b', open: () => openEndgame(e) };
     }
     return null;
   }
@@ -108,15 +123,15 @@ export function createLearn({ drill, render, startEndgame, showLesson, themes })
     search.oninput = () => { query = search.value.trim().toLowerCase(); drawList(); };
     const next = nextLesson();
     root.replaceChildren(...[
-      el('h1', { textContent: 'Học cờ' }),
-      next && el('button', { type: 'button', className: 'tile next', onclick: next.open }, el('small', { textContent: `Học tiếp · ${next.kind}` }), el('b', { textContent: next.name })),
-      el('div', { className: 'tabs-line' }, ...TABS.map(([id, name]) => {
-        const [done, total] = progress(id);
-        const node = button(name, () => { tab = id; query = ''; localStorage.setItem('learn-tab', id); draw(); }, tab === id && !query ? 'active' : '');
-        node.append(el('small', { textContent: `${done}/${total}` }));
-        return node;
-      }), button('Chiến thuật →', themes)),
-      search, el('div', { id: 'learn-list', className: 'cards' }),
+      el('div', { className: 'page-head with-search' }, el('div', {}, el('h1', { textContent: 'Học cờ' }), el('p', { textContent: 'Xem từng nước có lời giảng, rồi tự đi lại cho nhớ.' })), el('label', { className: 'search' }, glyph('search'), search)),
+      next && el('button', { type: 'button', className: 'banner tint-teal', onclick: next.open }, miniBoard(next.fen, next.flipped),
+        el('span', {}, el('small', { textContent: `Bài tiếp theo · ${next.kind}` }), el('b', { textContent: next.name })), el('span', { className: 'key' }, 'Học tiếp', glyph('right')), owl('happy')),
+      el('div', { className: 'learn-tabs' }, ...TABS.map(([id, name, picture]) => {
+        const [learned, total] = progress(id);
+        return el('button', { type: 'button', className: tab === id && !query ? 'active' : '', onclick: () => { tab = id; query = ''; localStorage.setItem('learn-tab', id); draw(); } },
+          art(picture), el('b', { textContent: name }), el('progress', { max: total, value: learned }), el('small', { textContent: `${learned}/${total}` }));
+      }), el('button', { type: 'button', onclick: themes }, art('puzzle'), el('b', { textContent: 'Chiến thuật' }), el('small', { className: 'only', textContent: 'Câu đố theo chủ đề' }))),
+      el('div', { id: 'learn-list', className: 'cards' }),
     ].filter(Boolean));
     drawList();
   }
