@@ -81,7 +81,7 @@ Lệnh UCI hỗ trợ: `uci`, `isready`, `ucinewgame`, `position [startpos|fen �
 | `web/import.js`, `web/analyzer.js`, `web/review-view.js` | Lấy ván, phân tích cả ván, trang tổng kết |
 | `web/style.css`, `web/art.js`, `web/icons.js` | Giao diện, tranh minh họa, biểu tượng |
 | `tools/art/` | Mô hình 3D và bộ dò tia dựng ra các hình trong `web/art/`, `web/pieces/` |
-| `web/sw.js` | Mở được khi mất mạng (chỉ ở bản đăng web) |
+| `web/sw.js` | Mở nhanh từ lần thứ hai, vẫn mở được khi mạng kém hoặc mất mạng (chỉ ở bản đăng web) |
 | `src/play.js` | Chơi thử trong terminal |
 | `test/engine.test.js` | Perft 5 thế chuẩn, kiểm tra hash, chiếu hết, ăn quân, hòa, UCI |
 | `test/game.test.js` | Luật kết thúc ván, xuất PGN, hàm đánh giá, SEE, cấp máy |

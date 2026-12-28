@@ -697,4 +697,6 @@ if (!secretIn(location.hash)) online.restore().then((found) => { if (found && !o
 loadOpeningNames().then(render, () => {});
 // Nạp sẵn hình sẽ cần khi vào bàn cờ, lúc trình duyệt đang rảnh.
 setTimeout(() => preload([...allPieces(), ...['calm', 'happy', 'wow', 'worry', 'think'].map((mood) => `web/art/owl-${mood}.webp`)]), 1200);
-if (HOSTED) navigator.serviceWorker?.register('/sw.js').catch(() => {});
+// Giữ sẵn cả trang để lần sau mở nhanh; đợi trang hiện xong đã rồi mới tải.
+const keep = () => navigator.serviceWorker?.register('/sw.js').catch(() => {});
+if (HOSTED && document.readyState === 'complete') keep(); else if (HOSTED) window.addEventListener('load', keep);
